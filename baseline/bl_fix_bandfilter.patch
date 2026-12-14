@@ -1,0 +1,64 @@
+# bl-hook
+# kind: fix
+# mark: BLFIX-DIAG
+# title: BL-06 UE capability band filter: 78 고정 → 설정한 셀 밴드
+# base: 1143f7500e5e5a9cd258148f8429230cc2759554 (2026.w37)
+# ported-from: ceccfc8ffa4340d5bdc08a9fc84d2e6ab3f9472c (2026.w35)
+# bins: nr-softmodem
+# env: OAI 2026.w35에서 직접 수정한 것을 fix_tool.py extract로 옮김. 다른 버전에는 port로 맞춤
+--- a/openair2/RRC/NR/MESSAGES/asn1_msg.c
++++ b/openair2/RRC/NR/MESSAGES/asn1_msg.c
+@@ -414,7 +414,7 @@ int do_NR_SecurityModeCommand(uint8_t *const buffer,
+   return((enc_rval.encoded+7)/8);
+ }
+ 
+-int do_NR_SA_UECapabilityEnquiry(uint8_t *const buffer, const uint8_t Transaction_id)
++int do_NR_SA_UECapabilityEnquiry(uint8_t *const buffer, const uint8_t Transaction_id, const long band)  // BLFIX-DIAG
+ {
+   NR_UE_CapabilityRequestFilterNR_t *sa_band_filter;
+   NR_FreqBandList_t *sa_band_list;
+@@ -437,7 +437,7 @@ int do_NR_SA_UECapabilityEnquiry(uint8_t *const buffer, const uint8_t Transactio
+   ue_capabilityrat_request->rat_Type = NR_RAT_Type_nr;
+ 
+   sa_band_infoNR = (NR_FreqBandInformationNR_t*)calloc(1,sizeof(NR_FreqBandInformationNR_t));
+-  sa_band_infoNR->bandNR = 78;
++  sa_band_infoNR->bandNR = band;  // BLFIX-DIAG
+   sa_band_info = (NR_FreqBandInformation_t*)calloc(1,sizeof(NR_FreqBandInformation_t));
+   sa_band_info->present = NR_FreqBandInformation_PR_bandInformationNR;
+   sa_band_info->choice.bandInformationNR = sa_band_infoNR;
+--- a/openair2/RRC/NR/MESSAGES/asn1_msg.h
++++ b/openair2/RRC/NR/MESSAGES/asn1_msg.h
+@@ -88,7 +88,7 @@ int do_NR_SecurityModeCommand(uint8_t *const buffer,
+                               const uint8_t cipheringAlgorithm,
+                               NR_IntegrityProtAlgorithm_t integrityProtAlgorithm);
+ 
+-int do_NR_SA_UECapabilityEnquiry(uint8_t *const buffer, const uint8_t Transaction_id);
++int do_NR_SA_UECapabilityEnquiry(uint8_t *const buffer, const uint8_t Transaction_id, const long band);  // BLFIX-DIAG
+ 
+ int do_NR_RRCRelease(uint8_t *buffer, size_t buffer_size, uint8_t Transaction_id);
+ 
+--- a/openair2/RRC/NR/MESSAGES/tests/test_asn1_msg.cpp
++++ b/openair2/RRC/NR/MESSAGES/tests/test_asn1_msg.cpp
+@@ -83,7 +83,7 @@ TEST(nr_asn1, rrc_reject)
+ TEST(nr_asn1, sa_capability_enquiry)
+ {
+   unsigned char buf[1000];
+-  EXPECT_GT(do_NR_SA_UECapabilityEnquiry(buf, 0), 0);
++  EXPECT_GT(do_NR_SA_UECapabilityEnquiry(buf, 0, 78), 0);  // BLFIX-DIAG
+ }
+ 
+ TEST(nr_asn1, rrc_reconfiguration_complete_for_nsa)
+--- a/openair2/RRC/NR/rrc_gNB.c
++++ b/openair2/RRC/NR/rrc_gNB.c
+@@ -2293,7 +2293,10 @@ static void rrc_gNB_generate_UECapabilityEnquiry(gNB_RRC_INST *rrc, gNB_RRC_UE_t
+   T(T_ENB_RRC_UE_CAPABILITY_ENQUIRY, T_INT(rrc->module_id), T_INT(0), T_INT(0), T_INT(ue->rrc_ue_id));
+   uint8_t xid = rrc_gNB_get_next_transaction_identifier(rrc->module_id);
+   ue->xids[xid] = RRC_UECAPABILITY_ENQUIRY;
+-  int size = do_NR_SA_UECapabilityEnquiry(buffer, xid);
++  const nr_rrc_cell_container_t *cell = rrc_get_pcell_for_ue(rrc, ue);  // BLFIX-DIAG
++  long band = cell ? (cell->info.mode == NR_MODE_TDD ? cell->info.tdd.dlul.band : cell->info.fdd.dl.band) : 78;  // BLFIX-DIAG
++  if (!cell) LOG_W(NR_RRC, "UE %d: PCell not found, UECapabilityEnquiry band filter falls back to 78\n", ue->rrc_ue_id);  // BLFIX-DIAG
++  int size = do_NR_SA_UECapabilityEnquiry(buffer, xid, band);  // BLFIX-DIAG
+   LOG_I(NR_RRC, "UE %d: Logical Channel DL-DCCH, Generate NR UECapabilityEnquiry (bytes %d, xid %d)\n", ue->rrc_ue_id, size, xid);
+ 
+   AssertFatal(!NODE_IS_DU(rrc->node_type), "illegal node type DU!\n");

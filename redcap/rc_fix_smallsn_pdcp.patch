@@ -1,0 +1,24 @@
+# rc-hook
+# kind: fix
+# mark: RCFIX-DIAG
+# title: RC-12 RedCap small PDCP SN (12비트)
+# base: 1143f7500e5e5a9cd258148f8429230cc2759554 (2026.w37)
+# ported-from: ceccfc8ffa4340d5bdc08a9fc84d2e6ab3f9472c (2026.w35)
+# bins: nr-softmodem
+# env: OAI 2026.w35에서 직접 수정한 것을 fix_tool.py extract로 옮김. 다른 버전에는 port로 맞춤
+--- a/openair2/RRC/NR/rrc_gNB_radio_bearers.c
++++ b/openair2/RRC/NR/rrc_gNB_radio_bearers.c
+@@ -626,6 +626,13 @@ bool nr_rrc_assign_drb_to_qos_flow(gNB_RRC_INST *rrc, gNB_RRC_UE_t *UE, const pd
+     // Create a new DRB
+     drb_t *rrc_drb = nr_rrc_add_drb(&UE->drbs, session->pdusession_id, &rrc->pdcp_config);
+     DevAssert(rrc_drb);
++    // RedCap UE without long PDCP SN support: DRB PDCP SN size 12 (TS 38.306 4.2.21.1)  // RCFIX-DIAG
++    // E1 bearer and RRCReconfiguration both read this copy, so both sides get the same value  // RCFIX-DIAG
++    const nr_redcap_ue_cap_t *rc = UE->redcap_cap;  // RCFIX-DIAG
++    if (rc && rc->support_of_redcap_r17 && !rc->pdcp_drb_long_sn_redcap_r17) {  // RCFIX-DIAG
++      rrc_drb->pdcp_config.drb.sn_size = 12;  // RCFIX-DIAG
++      LOG_I(NR_RRC, "UE %d: RedCap without long PDCP SN, DRB %d PDCP SN size set to 12\n", UE->rrc_ue_id, rrc_drb->drb_id);  // RCFIX-DIAG
++    }  // RCFIX-DIAG
+     // Store the assigned DRB ID
+     drb_id = rrc_drb->drb_id;
+     is_new_drb = true;

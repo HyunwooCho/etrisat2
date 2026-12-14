@@ -1,0 +1,142 @@
+# ntn-hook — ntn_hooks.sh가 읽는 머리말 (git apply는 무시). 더하는 줄은 모두 표지 NTN-DIAG
+# title: n6 (NT-06) T430 만료·회복 — UE PHY·MAC·RRC
+# bins: nr-uesoftmodem
+# env: OAI_TEST_UE_SIB19_DROP=시작:길이      UE RRC가 첫 SIB19부터 센 무선 s 구간 동안 받은 SIB19를 무시 → T430 만료
+# base: 1143f7500e5e5a9cd258148f8429230cc2759554 (2026.w37)
+# ported-from: ceccfc8ffa4340d5bdc08a9fc84d2e6ab3f9472c (2026.w35)
+# env: OAI_TEST_UE_ULSYNC_RECOVERY=resume|ra  T430 만료 뒤 SIB19 재획득 시 회복 방식 (없으면 OAI 원래 동작)
+# env: 진단 로그(항상): "one PDSCH per slot"(PHY), "expired without SI reception"(MAC), "UL SYNC obtained"(MAC)
+--- a/openair1/SCHED_NR_UE/fapi_nr_ue_l1.c
++++ b/openair1/SCHED_NR_UE/fapi_nr_ue_l1.c
+@@ -170,6 +170,16 @@ static void nr_ue_scheduled_response_dl(NR_UE_MAC_INST_t *mac,
+       case FAPI_NR_DL_CONFIG_TYPE_DLSCH:
+       case FAPI_NR_DL_CONFIG_TYPE_P_DLSCH: {
+         fapi_nr_dl_config_dlsch_pdu_rel15_t *dlsch_config_pdu = &pdu->dlsch_config_pdu.dlsch_config_rel15;
++        // NTN-DIAG: phy_data holds one PDSCH per slot: a second DLSCH-family PDU replaces the first one silently
++        if (phy_data->dlsch[0].active)  // NTN-DIAG
++          LOG_W(PHY,  // NTN-DIAG
++                "[%d.%d] %s PDU (rnti %04x) replaces DLSCH of rnti_type %d (rnti %04x): one PDSCH per slot\n",  // NTN-DIAG
++                dl_config->sfn,  // NTN-DIAG
++                dl_config->slot,  // NTN-DIAG
++                dl_pdu_type[pdu->pdu_type - 1],  // NTN-DIAG
++                pdu->dlsch_config_pdu.rnti,  // NTN-DIAG
++                phy_data->dlsch[0].rnti_type,  // NTN-DIAG
++                phy_data->dlsch[0].rnti);  // NTN-DIAG
+         phy_data->n_dlsch_codewords = dlsch_config_pdu->n_codewords;
+         phy_data->dlsch_config = *dlsch_config_pdu;
+ 
+--- a/openair2/LAYER2/NR_MAC_UE/config_ue.c
++++ b/openair2/LAYER2/NR_MAC_UE/config_ue.c
+@@ -8,6 +8,8 @@
+ 
+ #define _GNU_SOURCE
+ 
++#include <stdlib.h> // NTN-DIAG
++#include <string.h> // NTN-DIAG
+ #include "mac_defs.h"
+ #include "NR_MAC_UE/mac_proto.h"
+ #include "NR_MAC-CellGroupConfig.h"
+@@ -2144,8 +2146,29 @@ void nr_rrc_mac_config_other_sib(module_id_t module_id, NR_SIB19_r17_t *sib19, i
+     mac->if_module->phy_config_request(&mac->phy_config);
+     mac->phy_config.config_req.ntn_config.params_changed = false;
+   }
+-  if (mac->state == UE_RECEIVING_SIB && can_start_ra)
+-    mac->state = UE_PERFORMING_RA;
++  if (mac->state == UE_RECEIVING_SIB && can_start_ra) {  // NTN-DIAG
++    if (mac->ul_sync_lost) { // NTN-DIAG begin: test switch OAI_TEST_UE_ULSYNC_RECOVERY
++      // SIB19 reacquired after T430 expiry: UL synchronisation obtained (TS 38.331 5.2.2.6)  // NTN-DIAG
++      // Test switch OAI_TEST_UE_ULSYNC_RECOVERY (unset = original behaviour):  // NTN-DIAG
++      //   resume : allow UL again (TS 38.321 5.2a) -> SR/BSR, after sr-TransMax RA with C-RNTI MAC CE  // NTN-DIAG
++      //   ra     : start RA with C-RNTI MAC CE right away  // NTN-DIAG
++      mac->ul_sync_lost = false;  // NTN-DIAG
++      const char *mode = getenv("OAI_TEST_UE_ULSYNC_RECOVERY");  // NTN-DIAG
++      if (mode && !strcmp(mode, "resume")) {  // NTN-DIAG
++        LOG_W(NR_MAC, "UL SYNC obtained (SIB19 %d.%d): resuming UL transmission [test mode resume]\n", hfn, frame);  // NTN-DIAG
++        mac->state = UE_CONNECTED;  // NTN-DIAG
++      } else if (mode && !strcmp(mode, "ra")) {  // NTN-DIAG
++        LOG_W(NR_MAC, "UL SYNC obtained (SIB19 %d.%d): RA with C-RNTI [test mode ra]\n", hfn, frame);  // NTN-DIAG
++        trigger_MAC_UE_RA(mac, NULL);  // NTN-DIAG
++      } else {  // NTN-DIAG
++        LOG_W(NR_MAC, "UL SYNC obtained (SIB19 %d.%d): state PERFORMING_RA, ra_state %d (no recovery if not IDLE)\n",  // NTN-DIAG
++              hfn, frame, mac->ra.ra_state);  // NTN-DIAG
++        mac->state = UE_PERFORMING_RA;  // NTN-DIAG
++      }  // NTN-DIAG
++    } else {  // NTN-DIAG
++      mac->state = UE_PERFORMING_RA;  // NTN-DIAG
++    } // NTN-DIAG end
++  }  // NTN-DIAG
+   ret = pthread_mutex_unlock(&mac->if_mutex);
+   AssertFatal(!ret, "mutex failed %d\n", ret);
+ }
+--- a/openair2/LAYER2/NR_MAC_UE/mac_defs.h
++++ b/openair2/LAYER2/NR_MAC_UE/mac_defs.h
+@@ -552,6 +552,7 @@ typedef struct NR_UE_MAC_INST_s {
+   long physCellId;
+   bool get_sib1;
+   bool get_otherSI[MAX_SI_GROUPS];
++  bool ul_sync_lost; // NTN-DIAG: T430 expiry: UL SYNC lost, waiting for SIB19 (TS 38.331 5.2.2.6)
+   NR_MIB_t *mib;
+ 
+   si_schedInfo_t si_SchedInfo;
+--- a/openair2/LAYER2/NR_MAC_UE/nr_ue_dci_configuration.c
++++ b/openair2/LAYER2/NR_MAC_UE/nr_ue_dci_configuration.c
+@@ -375,7 +375,8 @@ static bool is_window_valid(NR_UE_MAC_INST_t *mac, int window_slots, int abs_slo
+   } else if ((abs_slot - mac->si_SchedInfo.si_window_start + MAX_FRAME_NUMBER * slots_per_frame)
+                  % (MAX_FRAME_NUMBER * slots_per_frame)
+              >= window_slots) {
+-    // window expired
++    // NTN-DIAG: window expired (reception resets si_window_start to -1, so reaching here means no SI was received)
++    LOG_W(NR_MAC_DCI, "SI window started at abs slot %d expired without SI reception (now %d)\n", mac->si_SchedInfo.si_window_start, abs_slot);  // NTN-DIAG
+     mac->si_SchedInfo.si_window_start = -1;
+     return false;
+   }
+--- a/openair2/LAYER2/NR_MAC_UE/nr_ue_scheduler.c
++++ b/openair2/LAYER2/NR_MAC_UE/nr_ue_scheduler.c
+@@ -158,6 +158,7 @@ void handle_ulsync_loss(NR_UE_MAC_INST_t *mac)
+ 
+   // Need to receive SIB19 again after loosing UL SYNC
+   mac->state = UE_RECEIVING_SIB;
++  mac->ul_sync_lost = true; // NTN-DIAG
+   // gNB needs to send PDCCH ORDER triggering RA after detecting ULSYNC LOSS
+   LOG_W(NR_MAC, "Wait for PDCCH ORDER, RACH needs to performed to obtain ULSYNC.\n");
+ }
+--- a/openair2/RRC/NR_UE/rrc_UE.c
++++ b/openair2/RRC/NR_UE/rrc_UE.c
+@@ -283,6 +283,26 @@ static void nr_rrc_process_ntnconfig(NR_UE_RRC_INST_t *rrc, NR_UE_RRC_SI_INFO *S
+     nr_timer_start(&SI_info->SInfo_r17.sib19_timer);
+ }
+ 
++#include <stdio.h> // NTN-DIAG
++#include <stdlib.h> // NTN-DIAG
++/* NTN-DIAG test hook (UE only, off unless set): OAI_TEST_UE_SIB19_DROP="<after_s>:<dur_s>"
++ * RRC ignores every SIB19 received between <after_s> and <after_s>+<dur_s> radio seconds,  // NTN-DIAG
++ * counted from the first SIB19 this UE decoded. Used to force T430 expiry while the gNB keeps broadcasting. */  // NTN-DIAG
++static bool ue_test_drop_sib19(int hfn, int frame)  // NTN-DIAG
++{  // NTN-DIAG
++  static int first = -1;  // NTN-DIAG
++  const char *e = getenv("OAI_TEST_UE_SIB19_DROP");  // NTN-DIAG
++  int after = 0, dur = 0;  // NTN-DIAG
++  if (!e || sscanf(e, "%d:%d", &after, &dur) != 2 || dur <= 0)  // NTN-DIAG
++    return false;  // NTN-DIAG
++  const int wrap = 1024 * 1024;  // NTN-DIAG
++  int abs_frame = (hfn < 0 ? 0 : hfn) * 1024 + frame;  // NTN-DIAG
++  if (first < 0)  // NTN-DIAG
++    first = abs_frame;  // NTN-DIAG
++  int rel = (abs_frame - first + wrap) % wrap;  // NTN-DIAG
++  return rel >= after * 100 && rel < (after + dur) * 100;  // NTN-DIAG
++}  // NTN-DIAG
++// NTN-DIAG
+ static void nr_decode_SI(NR_UE_RRC_SI_INFO *SI_info, NR_SystemInformation_t *si, NR_UE_RRC_INST_t *rrc, int hfn, int frame)
+ {
+   if (si->criticalExtensions.present != NR_SystemInformation__criticalExtensions_PR_systemInformation) {
+@@ -349,6 +369,10 @@ static void nr_decode_SI(NR_UE_RRC_SI_INFO *SI_info, NR_SystemInformation_t *si,
+         nr_timer_start(&SI_info->sib14_timer);
+         break;
+       case NR_SystemInformation_IEs__sib_TypeAndInfo__Member_PR_sib19_v1700:
++        if (ue_test_drop_sib19(hfn, frame)) { // NTN-DIAG
++          LOG_W(NR_RRC, "SIB19 %d.%d dropped [test OAI_TEST_UE_SIB19_DROP]\n", hfn, frame);  // NTN-DIAG
++          break;  // NTN-DIAG
++        }  // NTN-DIAG
+         sib19 = typeandinfo->choice.sib19_v1700;
+         if (g_log->log_component[NR_RRC].level >= OAILOG_DEBUG)
+           xer_fprint(stdout, &asn_DEF_NR_SIB19_r17, (const void *)sib19);

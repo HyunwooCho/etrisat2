@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  setup.svg — 시험 구성 그림: PC 한 대 안에서 소프트웨어만으로 이어진 UE ↔ rfsimulator ↔ gNB ↔ 코어망(Docker)
+  ─────────────────────────────────────────────────────────────────────────────
+  쓰는 곳: 환경 탭의 "시험 구성" 카드 (바탕 그림 아님: <svg>에 data-title이 없어 바탕 선택 목록에는 안 나옴)
+  미리 보기: 이 파일을 브라우저로 바로 열면 기본 문구로 보임
+  웹 화면이 채우는 곳 (지우지 말 것, 문구·위치는 바꿔도 됨)
+  - data-ip="컨테이너 이름": 그 컨테이너의 지금 IP로 글자를 바꿈 (모르면 그대로)
+  - data-st="bin:실행 파일" / "cn:컨테이너" / "tool:명령": 있음·실행 중이면 class st-ok, 없으면 st-no, 모르면 st-na
+  넓을 때 펼치기: 웹 화면이 su-c0~su-c3(네 열)을 옆으로 벌리고 연결선(su-ur·rg·n2·n3·data)과 틀(su-frame)을 늘림 (id 유지)
+  색: 아래 <style>의 CSS 변수 (이름 앞에 대시 두 개) a1(gNB·선), a2(무선·rfsim), a3(UE·코어망), sw(소프트웨어 상자 바탕)
+-->
+<svg xmlns="http://www.w3.org/2000/svg" id="su-root" viewBox="0 0 1240 470" font-family="Pretendard, 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif" xmlns:c2pa="http://c2pa.org/manifest">
+  <style>
+    #su-root{--a1:#245aa0;--a2:#8a3f9e;--a3:#1f6a8a;--ink:#17202b;--ink2:#4a5563;--ink3:#7b8592;--sw:#f5f8fc;--line:#c9d3de;--dock:#e8f3f8;--ok:#22764f;--no:#b3332a;--na:#9aa2ad}
+    @media (prefers-color-scheme:dark){#su-root{--a1:#7eaaf0;--a2:#d49be6;--a3:#6fc3e3;--ink:#e3e8ee;--ink2:#a9b3bf;--ink3:#7d8794;--sw:#1b2531;--line:#2f3d4d;--dock:#152a33;--ok:#5cc68f;--no:#f0796d;--na:#6f7884}}
+    .t1{font-size:17px;font-weight:700;fill:var(--ink)} .t2{font-size:13px;fill:var(--ink2)} .t3{font-size:12px;fill:var(--ink3)} .mono{font-family:"Noto Sans Mono CJK KR",D2Coding,ui-monospace,monospace}
+    .box{fill:var(--sw);stroke:var(--line);stroke-width:1.3}
+    .ln{fill:none;stroke-width:2.2;stroke-linecap:round}
+    .flow{stroke-dasharray:3 9;animation:su-fl 1s linear infinite} .flow.rev{animation-direction:reverse}
+    @keyframes su-fl{to{stroke-dashoffset:-12}}
+    .lt{font-size:12.5px;font-weight:600}
+    .dot{stroke:var(--sw);stroke-width:2} .st-ok .dot,.dot.st-ok{fill:var(--ok)} .st-no .dot,.dot.st-no{fill:var(--no)} .st-na .dot,.dot.st-na{fill:var(--na)}
+    @media (prefers-reduced-motion:reduce){.flow{animation:none}}
+  </style>
+
+  <!-- PC 한 대 -->
+  <rect id="su-frame" x="10" y="10" width="1220" height="450" rx="16" fill="none" stroke="var(--ink3)" stroke-width="1.4" stroke-dasharray="7 6"/>
+  <text x="30" y="38" class="t1">PC 한 대 (Ubuntu · sudo) — 안테나·RF 장비 없이 소프트웨어만</text>
+  <text x="30" y="58" class="t3">무선 구간은 rfsimulator가 TCP 소켓으로 IQ 샘플을 주고받아 대신함 · 코어망은 Docker 컨테이너</text>
+
+  <!-- UE (열 0) -->
+  <g id="su-c0" data-st="bin:nr-uesoftmodem">
+    <rect class="box" x="30" y="86" width="250" height="196" rx="12" stroke="var(--a3)"/>
+    <circle class="dot" cx="262" cy="104" r="7"/>
+    <text x="48" y="114" class="t1" fill="var(--a3)" style="fill:var(--a3)">UE</text>
+    <text x="48" y="136" class="t2 mono">nr-uesoftmodem --rfsim</text>
+    <text x="48" y="162" class="t3">NAS · RRC · SDAP · PDCP</text>
+    <text x="48" y="180" class="t3">RLC · MAC · PHY (소프트웨어)</text>
+    <text x="48" y="206" class="t3">uecap.xml · ue.conf (IMSI·키)</text>
+    <rect x="48" y="226" width="214" height="40" rx="8" fill="none" stroke="var(--a3)" stroke-dasharray="3 4"/>
+    <text x="60" y="244" class="t2 mono">oaitun_ue1</text>
+    <text x="60" y="259" class="t3">UE 데이터 인터페이스 (코어망이 준 IP)</text>
+  </g>
+
+  <!-- rfsimulator (열 1) -->
+  <g id="su-c1">
+  <rect x="318" y="110" width="236" height="148" rx="12" fill="none" stroke="var(--a2)" stroke-width="1.6" stroke-dasharray="6 5"/>
+  <text x="336" y="138" class="t1" style="fill:var(--a2)">rfsimulator</text>
+  <text x="336" y="160" class="t2">가상 RF: TCP 소켓 (기본 4043)</text>
+  <text x="336" y="180" class="t3">gNB가 서버, UE가 접속 (127.0.0.1)</text>
+  <text x="336" y="198" class="t3">IQ 샘플 송수신 · 채널 모델</text>
+  <text x="336" y="216" class="t3">(NTN: 위성 지연·도플러)</text>
+  <text x="436" y="244" class="t3" text-anchor="middle">UL ▶ · ◀ DL (같은 PC 안의 프로세스 사이)</text>
+  </g>
+  <path id="su-ur1" class="ln flow" d="M282 170 H318" stroke="var(--a2)"/><path id="su-ur2" class="ln flow rev" d="M282 190 H318" stroke="var(--a2)" stroke-opacity=".6"/>
+  <path id="su-rg1" class="ln flow" d="M554 170 H590" stroke="var(--a2)"/><path id="su-rg2" class="ln flow rev" d="M554 190 H590" stroke="var(--a2)" stroke-opacity=".6"/>
+
+  <!-- gNB (열 2) -->
+  <g id="su-c2" data-st="bin:nr-softmodem">
+    <rect class="box" x="590" y="86" width="250" height="196" rx="12" stroke="var(--a1)"/>
+    <circle class="dot" cx="822" cy="104" r="7"/>
+    <text x="608" y="114" class="t1" style="fill:var(--a1)">gNB</text>
+    <text x="608" y="136" class="t2 mono">nr-softmodem --rfsim --sa</text>
+    <text x="608" y="162" class="t3">RRC · SDAP · PDCP · RLC · MAC · PHY</text>
+    <text x="608" y="180" class="t3">NGAP·SCTP 38412 · GTP-U 2152</text>
+    <text x="608" y="206" class="t3">gnb.conf (주파수·NTN·RedCap 설정)</text>
+    <text x="608" y="252" class="t3">코어망과는 demo-oai 브리지로</text>
+  </g>
+
+  <!-- Docker 코어망 (열 3) -->
+  <g id="su-c3">
+  <rect x="890" y="76" width="320" height="300" rx="14" fill="var(--dock)" stroke="var(--a3)" stroke-width="1.4"/>
+  <text x="908" y="102" class="t1" style="fill:var(--a3)">Docker · 코어망 (OAI CN5G)</text>
+  <text x="908" y="121" class="t3 mono">demo-oai 브리지 · docker compose</text>
+  <g data-st="cn:mysql"><rect class="box" x="908" y="136" width="140" height="44" rx="8"/><circle class="dot" cx="1036" cy="148" r="5.5"/><text x="920" y="155" class="t2" style="font-weight:700">mysql</text><text x="920" y="171" class="t3 mono" data-ip="mysql">-</text></g>
+  <g data-st="cn:oai-nrf"><rect class="box" x="1058" y="136" width="140" height="44" rx="8"/><circle class="dot" cx="1186" cy="148" r="5.5"/><text x="1070" y="155" class="t2" style="font-weight:700">NRF</text><text x="1070" y="171" class="t3 mono" data-ip="oai-nrf">-</text></g>
+  <g data-st="cn:oai-amf"><rect class="box" x="908" y="190" width="140" height="44" rx="8"/><circle class="dot" cx="1036" cy="202" r="5.5"/><text x="920" y="209" class="t2" style="font-weight:700">AMF</text><text x="920" y="225" class="t3 mono" data-ip="oai-amf">-</text></g>
+  <g data-st="cn:oai-smf"><rect class="box" x="1058" y="190" width="140" height="44" rx="8"/><circle class="dot" cx="1186" cy="202" r="5.5"/><text x="1070" y="209" class="t2" style="font-weight:700">SMF</text><text x="1070" y="225" class="t3 mono" data-ip="oai-smf">-</text></g>
+  <g data-st="cn:oai-upf"><rect class="box" x="908" y="244" width="140" height="44" rx="8"/><circle class="dot" cx="1036" cy="256" r="5.5"/><text x="920" y="263" class="t2" style="font-weight:700">UPF</text><text x="920" y="279" class="t3 mono" data-ip="oai-upf">-</text></g>
+  <g data-st="cn:oai-ext-dn"><rect class="box" x="1058" y="244" width="140" height="44" rx="8"/><circle class="dot" cx="1186" cy="256" r="5.5"/><text x="1070" y="263" class="t2" style="font-weight:700">ext-dn</text><text x="1070" y="279" class="t3 mono" data-ip="oai-ext-dn">-</text></g>
+  <path class="ln" d="M1048 266 H1058" stroke="var(--a3)"/>
+  <text x="908" y="306" class="t3">N6: UPF ↔ ext-dn (ping·iperf3)</text>
+  <text x="908" y="324" class="t3">NRF 등록 · 가입자 정보 mysql</text>
+  </g>
+
+  <!-- gNB ↔ 코어망 -->
+  <path id="su-n2" class="ln flow" d="M840 140 C866 140 870 212 908 212" stroke="var(--a1)"/>
+  <text id="su-n2t" x="846" y="132" class="lt" style="fill:var(--a1)">N2</text>
+  <path id="su-n3" class="ln flow" d="M840 230 C866 230 870 266 908 266" stroke="var(--a1)"/>
+  <text id="su-n3t" x="848" y="224" class="lt" style="fill:var(--a1)">N3</text>
+
+  <!-- 사용자 데이터 길 -->
+  <path id="su-data" class="ln flow" d="M155 282 V350 H1150 V288" stroke="var(--a3)" stroke-opacity=".7"/>
+  <text id="su-datat" x="560" y="368" class="t3" text-anchor="middle">사용자 데이터: oaitun_ue1 → (rfsim) → gNB → N3 → UPF → N6 → ext-dn</text>
+
+  <!-- 관찰 도구 -->
+  <text x="48" y="404" class="t2" style="font-weight:700">관찰</text>
+  <g data-st="tool:record"><circle class="dot" cx="104" cy="399" r="5.5"/><text x="116" y="404" class="t2">T-tracer record → .raw</text></g>
+  <text x="300" y="404" class="t2">→ textlog · macpdu2wireshark</text>
+  <g data-st="tool:tshark"><circle class="dot" cx="532" cy="399" r="5.5"/><text x="544" y="404" class="t2">tshark (RRC·NAS 디코딩)</text></g>
+  <g data-st="tool:tcpdump"><circle class="dot" cx="742" cy="399" r="5.5"/><text x="754" y="404" class="t2">tcpdump (N2·N3)</text></g>
+  <g data-st="tool:iperf3"><circle class="dot" cx="902" cy="399" r="5.5"/><text x="914" y="404" class="t2">iperf3 · ping</text></g>
+  <text x="48" y="428" class="t3">시험 스크립트(baseline·redcap·ntn_test.sh)가 gNB·UE를 띄우고 로그·트레이스를 모아 회차마다 판정 · 결과는 runs/</text>
+<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYToxYTU0NmNkNy1lZTNkLTRiMDItYWRhMC01YzdhNWU0YmRhNGYAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaO6QHbkS4Hk5FAJVhtomouUAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDo2NTlmMWE5ZC0zODViLTQwMjEtODg1Zi05MTBhYzJkMjM5YWNscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNo0MtsdxKWFtfU7+BMtPwNzgAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggnimKe+vrbGZLapvgXPGOOUmFTuPpmD4iD0A0IhvPCeSkZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaMxSACP1SFs78kTfN71rXLAAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIEd81YjUXbRHDwM45QkKAPKJLVMK2jUV4RrXZRUneoWLZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GSVTZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjFhNTQ2Y2Q3LWVlM2QtNGIwMi1hZGEwLTVjN2E1ZTRiZGE0Zi9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOmI3ZTMzODgzLWVkMGItNGM1MC1iYzBkLTdiODAxNjY3MDI5N3JjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCCeKYp76+tsZktqm+Bc8Y45SYVO4+mYPiIPQDQiG88J5KJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFgglUQ8hdB5R+dLpu5kTtSuiN9us0lOi4PoI/1JcMbA43miY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFggrKcnKy3Jvelc835LSAA7458tp3BBG0PuPwLMCZ/plpt0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQHKrVRUM4H00yKfCdV7BYpNPiGw2NOSaasJkCCrxtB/vrkE+8CxHZ+Ga8UnwN9mGR2t2XKcI+irHc5G/ECBDpMk=</c2pa:manifest></metadata></svg>

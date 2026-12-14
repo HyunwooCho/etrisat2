@@ -1,0 +1,114 @@
+# =============================================================================
+# etrisat2 — make_pkg.sh의 "넣을 파일" 목록을 그대로 옮긴 허용 목록(allowlist)
+#   기본은 전부 무시(/*)하고, 올릴 파일만 !로 다시 넣는다.
+#   새 파일을 올리려면 여기에 !줄을 더하고 make_pkg.sh의 REQ/OPT에도 더할 것.
+#   맨 아래 "절대 금지" 블록은 마지막에 있어서 위의 ! 줄보다 우선한다.
+# =============================================================================
+
+/*
+!/.gitignore
+!/run.sh
+!/README.md
+!/make_pkg.sh
+
+# ---- common ----
+!/common/
+/common/*
+!/common/lib.sh
+!/common/oai_hooks.sh
+!/common/hook_meta.py
+!/common/fix_tool.py
+
+# ---- cn5g (루트 하나만; 그룹 폴더의 cn5g 사본은 안 올림) ----
+!/cn5g/
+/cn5g/*
+!/cn5g/docker-compose.yaml
+!/cn5g/conf/
+/cn5g/conf/*
+!/cn5g/conf/basic_nrf_config.yaml
+!/cn5g/database/
+/cn5g/database/*
+!/cn5g/database/oai_db2.sql
+!/cn5g/healthscripts/
+/cn5g/healthscripts/*
+!/cn5g/healthscripts/mysql-healthcheck2.sh
+
+# ---- test (웹 화면) ----
+!/test/
+/test/*
+!/test/test_web.py
+!/test/test_web.html
+!/test/test_dashboard.html
+!/test/tc_catalog.json
+!/test/art/
+/test/art/*
+!/test/art/etri.svg
+!/test/art/setup.svg
+!/test/art/tenace.png
+
+# ---- baseline ----
+!/baseline/
+/baseline/*
+!/baseline/baseline_test.sh
+!/baseline/bl_hooks.sh
+!/baseline/gnb.conf
+!/baseline/gnb_awgn.conf
+!/baseline/ue.conf
+!/baseline/uecap.xml
+!/baseline/bl_*.patch
+!/baseline/baseline.env.example
+
+# ---- redcap ----
+!/redcap/
+/redcap/*
+!/redcap/redcap_test.sh
+!/redcap/rc_hooks.sh
+!/redcap/gnb.conf
+!/redcap/ue.conf
+!/redcap/uecap.xml
+!/redcap/gnb_rc.conf
+!/redcap/ue_rc.conf
+!/redcap/ue_rc2.conf
+!/redcap/uecap_rc.xml
+!/redcap/rc_*.patch
+!/redcap/redcap.env.example
+
+# ---- ntn ----
+!/ntn/
+/ntn/*
+!/ntn/ntn_test.sh
+!/ntn/ntn_hooks.sh
+!/ntn/gnb.conf
+!/ntn/ue.conf
+!/ntn/uecap.xml
+!/ntn/gnb_ntn.conf
+!/ntn/ue_ntn.conf
+!/ntn/ue_ntn_poserr.conf
+!/ntn/ntn_*.patch
+!/ntn/ntn.env.example
+
+# ---- rc_ntn ----
+!/rc_ntn/
+/rc_ntn/*
+!/rc_ntn/rc_ntn_test.sh
+!/rc_ntn/gnb_rn.conf
+!/rc_ntn/ue_rn.conf
+!/rc_ntn/ue_rn2.conf
+!/rc_ntn/uecap_rn.xml
+!/rc_ntn/uecap_rn2.xml
+!/rc_ntn/rn_*.patch
+!/rc_ntn/rn.env.example
+
+# ---- 절대 금지 (make_pkg.sh의 DENY와 같음; 위의 ! 보다 우선) ----
+runs/
+.test_web/
+__pycache__/
+.tshark_cache/
+bl_smc_check.py
+*.env
+*.tar.gz
+.port_work/
+.port_backup/
+*.ported
+art/unused/
+.MANIFEST.sha256

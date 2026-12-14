@@ -1,0 +1,98 @@
+# ntn-hook — ntn_hooks.sh가 읽는 머리말 (git apply는 무시). 더하는 줄은 모두 표지 NTN-DIAG
+# title: n9 (NT-04 ②) 통상 SI 변경 — gNB DU MAC이 SIB2를 실행 중에 바꿈
+# bins: nr-softmodem
+# env: OAI_TEST_SIB2_CHANGE_AFTER=N    첫 other-SI 스케줄 호출 뒤 무선 N s에 SIB2 q-Hyst를 한 번 바꾸고(dB4 ↔ dB0) SI 메시지 0을 다시 인코딩
+# base: 1143f7500e5e5a9cd258148f8429230cc2759554 (2026.w37)
+# ported-from: ceccfc8ffa4340d5bdc08a9fc84d2e6ab3f9472c (2026.w35)
+# env:                                 SIB1 valueTag·Short Message·Paging은 건드리지 않음 (n9가 보는 대상). 로그 "OAI_TEST_SIB2_CHANGE: SIB2 q-Hyst …"
+--- a/openair2/LAYER2/NR_MAC_gNB/config.c
++++ b/openair2/LAYER2/NR_MAC_gNB/config.c
+@@ -1091,6 +1091,70 @@ bool nr_mac_configure_other_sib(nr_cell_sched_t *cell, int num_cu_sib, const f1a
+   return true;
+ }
+ 
++/* NTN-DIAG NT-04 hook OAI_TEST_SIB2_CHANGE_AFTER=N (radio s): N s after the first other-SI scheduling call, flip SIB2 q-Hyst once
++ * (dB4 <-> dB0) and re-encode SI message 0. SIB1 valueTag, Short Message and paging are left untouched on purpose (that is what n9 tests). */  // NTN-DIAG
++void ntn_test_sib2_change(nr_cell_sched_t *cell, int frame, int slot);  // NTN-DIAG
++void ntn_test_sib2_change(nr_cell_sched_t *cell, int frame, int slot)  // NTN-DIAG
++{  // NTN-DIAG
++  static int after = -2, last_frame = -1;  // NTN-DIAG
++  static long first = -1, wraps = 0;  // NTN-DIAG
++  static bool done = false;  // NTN-DIAG
++  if (after == -2) {  // NTN-DIAG
++    const char *e = getenv("OAI_TEST_SIB2_CHANGE_AFTER");  // NTN-DIAG
++    after = (e && *e) ? atoi(e) : -1;  // NTN-DIAG
++    if (after >= 0)  // NTN-DIAG
++      LOG_W(NR_MAC, "OAI_TEST_SIB2_CHANGE: armed, SIB2 q-Hyst changes %d s (radio) after the first SI scheduling\n", after);  // NTN-DIAG
++  }  // NTN-DIAG
++  if (after < 0 || done || slot != 0)  // NTN-DIAG
++    return;  // NTN-DIAG
++  if (last_frame >= 0 && frame < last_frame)  // NTN-DIAG
++    wraps++;  // NTN-DIAG
++  last_frame = frame;  // NTN-DIAG
++  const long abs_frame = wraps * 1024 + frame;  // NTN-DIAG
++  if (first < 0)  // NTN-DIAG
++    first = abs_frame;  // NTN-DIAG
++  if (abs_frame - first < (long)after * 100)  // NTN-DIAG
++    return;  // NTN-DIAG
++  done = true;  // NTN-DIAG
++  NR_COMMON_channels_t *cc = &cell->common_channels;  // NTN-DIAG
++  NR_BCCH_DL_SCH_Message_t *msg = NULL;  // NTN-DIAG
++  asn_dec_rval_t r = uper_decode(NULL, &asn_DEF_NR_BCCH_DL_SCH_Message, (void **)&msg, cc->other_sib_bcch_pdu[0], cc->other_sib_bcch_length[0], 0, 0);  // NTN-DIAG
++  if (r.code != RC_OK || !msg || msg->message.present != NR_BCCH_DL_SCH_MessageType_PR_c1  // NTN-DIAG
++      || msg->message.choice.c1->present != NR_BCCH_DL_SCH_MessageType__c1_PR_systemInformation  // NTN-DIAG
++      || msg->message.choice.c1->choice.systemInformation->criticalExtensions.present  // NTN-DIAG
++             != NR_SystemInformation__criticalExtensions_PR_systemInformation) {  // NTN-DIAG
++    LOG_E(NR_MAC, "OAI_TEST_SIB2_CHANGE: cannot decode SI message 0 (%d bytes)\n", cc->other_sib_bcch_length[0]);  // NTN-DIAG
++    if (msg)  // NTN-DIAG
++      ASN_STRUCT_FREE(asn_DEF_NR_BCCH_DL_SCH_Message, msg);  // NTN-DIAG
++    return;  // NTN-DIAG
++  }  // NTN-DIAG
++  NR_SystemInformation_IEs_t *ies = msg->message.choice.c1->choice.systemInformation->criticalExtensions.choice.systemInformation;  // NTN-DIAG
++  long before = -1, now = -1;  // NTN-DIAG
++  for (int i = 0; ies && i < ies->sib_TypeAndInfo.list.count; i++) {  // NTN-DIAG
++    struct NR_SystemInformation_IEs__sib_TypeAndInfo__Member *t = ies->sib_TypeAndInfo.list.array[i];  // NTN-DIAG
++    if (t->present != NR_SystemInformation_IEs__sib_TypeAndInfo__Member_PR_sib2 || !t->choice.sib2)  // NTN-DIAG
++      continue;  // NTN-DIAG
++    before = t->choice.sib2->cellReselectionInfoCommon.q_Hyst;  // NTN-DIAG
++    now = before == NR_SIB2__cellReselectionInfoCommon__q_Hyst_dB4 ? NR_SIB2__cellReselectionInfoCommon__q_Hyst_dB0  // NTN-DIAG
++                                                                   : NR_SIB2__cellReselectionInfoCommon__q_Hyst_dB4;  // NTN-DIAG
++    t->choice.sib2->cellReselectionInfoCommon.q_Hyst = now;  // NTN-DIAG
++  }  // NTN-DIAG
++  if (before < 0) {  // NTN-DIAG
++    LOG_E(NR_MAC, "OAI_TEST_SIB2_CHANGE: no SIB2 in SI message 0\n");  // NTN-DIAG
++  } else {  // NTN-DIAG
++    uint8_t tmp[sizeof(cc->other_sib_bcch_pdu[0])];  // NTN-DIAG: encode aside, keep the old SI if encoding fails
++    const int len = encode_sysinfo_ie(ies, tmp, sizeof(tmp));  // NTN-DIAG
++    if (len > 0) {  // NTN-DIAG
++      for (int k = 0; k < len; k++)  // NTN-DIAG
++        cc->other_sib_bcch_pdu[0][k] = tmp[k];  // NTN-DIAG
++      cc->other_sib_bcch_length[0] = len;  // NTN-DIAG
++    }  // NTN-DIAG
++    LOG_W(NR_MAC, "OAI_TEST_SIB2_CHANGE: SIB2 q-Hyst %ld -> %ld at frame %d (re-encoded %d bytes; SIB1 valueTag and Short Message untouched)\n",  // NTN-DIAG
++          before, now, frame, len);  // NTN-DIAG
++  }  // NTN-DIAG
++  ASN_STRUCT_FREE(asn_DEF_NR_BCCH_DL_SCH_Message, msg);  // NTN-DIAG
++}  // NTN-DIAG
++// NTN-DIAG
+ static void nr_update_sib19_cell(nr_cell_sched_t *cell, const gnb_sat_position_update_t *sat_position)
+ {
+   NR_COMMON_channels_t *cc = &cell->common_channels;
+--- a/openair2/LAYER2/NR_MAC_gNB/gNB_scheduler_bch.c
++++ b/openair2/LAYER2/NR_MAC_gNB/gNB_scheduler_bch.c
+@@ -659,6 +659,7 @@ static bool test_other_sib_sched_occasion(int window_pos,
+   return res;
+ }
+ 
++void ntn_test_sib2_change(nr_cell_sched_t *cell, int frame, int slot);  // NTN-DIAG NT-04 hook (config.c)
+ void schedule_nr_other_sib(nr_cell_sched_t *cell,
+                            frame_t frame,
+                            slot_t slot,
+@@ -670,6 +671,7 @@ void schedule_nr_other_sib(nr_cell_sched_t *cell,
+   NR_SI_SchedulingInfo_t *schedInfo = sib1->si_SchedulingInfo;
+   if (!schedInfo)
+     return;
++  ntn_test_sib2_change(cell, frame, slot);  // NTN-DIAG
+ 
+   NR_ServingCellConfigCommon_t *scc = cell->common_channels.ServingCellConfigCommon;
+   NR_PDCCH_ConfigCommon_t *pdcch_common = scc->downlinkConfigCommon->initialDownlinkBWP->pdcch_ConfigCommon->choice.setup;

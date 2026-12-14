@@ -1,0 +1,1352 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OAI L2/L3 기능 시험</title>
+<style>
+:root{
+  --bg:#eef1f4; --surface:#ffffff; --sunk:#f5f7f9; --ink:#17202b; --ink2:#4a5563; --ink3:#7b8592;
+  --line:#d6dbe1; --line2:#e6e9ed; --accent:#245aa0; --accent-bg:#e3ecf7;
+  --pass:#22764f; --pass-bg:#dcf0e5; --partial:#a8730a; --partial-bg:#f8ecd0;
+  --fail:#b3332a; --fail-bg:#f8dfdb; --blocked:#5d6673; --blocked-bg:#e4e7eb;
+  --hk-nt:#1f6a8a; --hk-nt-bg:#dcf0f7; --hk-rc:#8a3f9e; --hk-rc-bg:#f3e6f7; --ued:#8a5a1f; --ued-bg:#f3e7d6; --hk-fix:#2f7a3a; --hk-fix-bg:#e2f2e4;
+  --check:#2e64b0; --check-bg:#dfe9f7; --none:#9aa2ad; --none-bg:#eef0f2;
+  --ue:#6b3fa0; --ue-bg:#ece4f6; --l1:#0e7570; --l1-bg:#d8efed;
+  --mono:"Noto Sans Mono CJK KR","D2Coding","NanumGothicCoding","GulimChe",ui-monospace,"SFMono-Regular","Consolas","Menlo",monospace;   /* 한글도 2칸 고정폭인 글꼴 먼저: 우분투 Noto CJK(fonts-noto-cjk), 윈도 굴림체 */
+  --term-bg:#141a21; --term-ink:#d7dde4;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#11161d; --surface:#18202a; --sunk:#141b23; --ink:#e3e8ee; --ink2:#a9b3bf; --ink3:#7d8794;
+    --line:#2c3743; --line2:#232d38; --accent:#7eaaf0; --accent-bg:#1d2d44;
+    --pass:#5cc68f; --pass-bg:#183427; --partial:#e2b04a; --partial-bg:#372b12;
+    --fail:#f0796d; --fail-bg:#3e1d1a; --blocked:#a2abb6; --blocked-bg:#262e38;
+    --hk-nt:#6fc3e3; --hk-nt-bg:#15303b; --hk-rc:#d49be6; --hk-rc-bg:#34203d; --ued:#dcae72; --ued-bg:#35281a; --hk-fix:#86d494; --hk-fix-bg:#1c3420;
+    --check:#7eaaf0; --check-bg:#1d2d44; --none:#6f7884; --none-bg:#1e252e;
+    --ue:#b99ae8; --ue-bg:#2a2140; --l1:#5cc4bd; --l1-bg:#15312f; --term-bg:#0b0f14;
+    color-scheme:dark;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.6 "Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;padding-bottom:var(--dock,0px)}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+.wrap{max-width:none;margin:0;padding:0 clamp(16px,2vw,32px)}
+code,.mono{font-family:var(--mono);font-size:.92em}
+
+header{background:var(--surface);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.top{display:flex;gap:18px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:14px 0 0}
+h1{font-size:24px;margin:0;font-weight:700;letter-spacing:-.01em}
+.brand{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.brand .logo{height:30px;width:auto;display:block}   /* ETRI 마크: art/etri.svg (파일이 없으면 자리째 빠짐) */
+.topr{display:flex;align-items:center;gap:12px}
+.me img{width:32px;height:32px;border-radius:50%;display:block;border:1px solid var(--line);opacity:.85;transition:opacity .15s}   /* 만든 사람 표시: art/tenace.png (없으면 빠짐) */
+.me:hover img{opacity:1}
+@media (prefers-color-scheme:dark){.brand .logo{background:#fff;border-radius:6px;padding:4px 8px;height:34px}}
+.grp{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-left:14px;vertical-align:3px}
+.grp button{border:0;background:var(--surface);padding:5px 14px;cursor:pointer;font-weight:600;color:var(--ink2)}
+.grp button[aria-pressed=true]{background:var(--ink);color:var(--surface)}
+.grp button .bad{color:var(--fail)}
+.who{font-size:15px;color:var(--ink2);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.pill{display:inline-flex;gap:6px;align-items:center;border-radius:999px;padding:2px 10px;font-size:14.5px;font-weight:600;background:var(--none-bg);color:var(--ink2);border:0;cursor:pointer}
+.pill.run{background:var(--check-bg);color:var(--check)} .pill.run::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;animation:bl 1.2s infinite}
+.pill.warn{background:var(--partial-bg);color:var(--partial);cursor:default}
+@keyframes bl{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.pill.run::before{animation:none}}
+nav.tabs{display:flex;gap:0;margin-top:10px}
+nav.tabs button{border:0;background:none;border-bottom:3px solid transparent;padding:8px 16px;cursor:pointer;color:var(--ink2);font-weight:600}
+nav.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent)}
+main.wrap{padding-top:20px;padding-bottom:48px}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:16px;min-width:0}
+.card h2{font-size:18.5px;margin:0 0 4px}
+.card.warnc{border-color:var(--partial);box-shadow:inset 4px 0 0 var(--partial)}
+.card .sub{font-size:15px;color:var(--ink3);margin:0 0 12px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,560px),1fr));gap:16px;align-items:start}
+.grid2.lg{align-items:stretch} .prepg.lg{display:flex;flex-wrap:wrap;align-items:stretch} .prepg.lg .lego{flex:0 0 auto;max-width:100%}
+.grid2>.card{margin-bottom:0}
+/* 환경 탭: 줄마다 카드 너비를 맞춰 오른쪽 끝까지 채우고, 카드 아래 남는 자리는 파스텔 블록으로 (맞닿은 블록끼리 색이 다르게) */
+.lego{position:relative;min-width:0} .lego>.card{margin-bottom:0}
+.lego-fill,.lego-cell{border-radius:10px;background:var(--lg,#dbe7f6)}
+.lego-fill{position:absolute;left:0;right:0;bottom:0}
+.lego-cell{min-height:40px}
+
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:6px 14px;cursor:pointer;font-weight:600;font-size:16px}
+.btn:hover{border-color:var(--ink3)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+@media (prefers-color-scheme:dark){.btn.pri{color:#0d1520}}
+.btn.danger{color:var(--fail);border-color:var(--fail)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.sm{padding:2px 10px;font-size:14.5px}
+.msg{font-size:15px;margin-top:8px;min-height:1.2em}
+.msg.err{color:var(--fail)} .msg.ok{color:var(--pass)}
+.fl{font-size:15px;color:var(--ink3)}
+
+/* 설정 */
+.form{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center}
+.form label{font-size:15px;color:var(--ink2);font-weight:600;white-space:nowrap}
+.form input{border:1px solid var(--line);border-radius:6px;padding:6px 10px;background:var(--surface);width:100%;font-family:var(--mono);font-size:15px}
+.form .eff{grid-column:2;font-size:14px;color:var(--ink3);margin-top:-4px;font-family:var(--mono);overflow-wrap:anywhere}
+
+/* 표 */
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:6px}
+table.t{border-collapse:separate;border-spacing:0;width:100%;font-size:15.5px}
+table.t th,table.t td{padding:6px 10px;border-bottom:1px solid var(--line2);text-align:left;vertical-align:top}
+table.t th{background:var(--sunk);color:var(--ink2);font-weight:600;font-size:14.5px;white-space:nowrap;position:sticky;top:0}
+table.t tbody tr:last-child td{border-bottom:0}
+table.t tr.click{cursor:pointer} table.t tr.click:hover td{background:var(--sunk)}
+table.t td.m{font-family:var(--mono);font-size:14.5px;white-space:nowrap}
+table.t td.p{font-family:var(--mono);font-size:14.5px;overflow-wrap:anywhere}
+table.t td.nw{white-space:nowrap}
+.st{display:inline-block;border-radius:4px;padding:0 7px;font-size:14px;font-weight:650;white-space:nowrap}
+.st.ok{background:var(--pass-bg);color:var(--pass)} .st.no{background:var(--fail-bg);color:var(--fail)} .st.na{background:var(--none-bg);color:var(--ink3)} .st.ued{background:var(--ued-bg);color:var(--ued)}
+.st.warn{background:var(--partial-bg);color:var(--partial)} .st.hnt{background:var(--hk-nt-bg);color:var(--hk-nt)} .st.hrc{background:var(--hk-rc-bg);color:var(--hk-rc)} .st.hfix{background:var(--hk-fix-bg);color:var(--hk-fix)} .st.info{background:var(--check-bg);color:var(--check)}
+.cnt{display:inline-flex;gap:4px;flex-wrap:wrap}
+.cnt span{border-radius:4px;padding:0 6px;font-size:14px;font-weight:650}
+.r-Pass{background:var(--pass-bg);color:var(--pass)} .r-Partial{background:var(--partial-bg);color:var(--partial)} .r-Fail{background:var(--fail-bg);color:var(--fail)}
+.r-Blocked,.r-NA{background:var(--blocked-bg);color:var(--blocked)} .r-확인{background:var(--check-bg);color:var(--check)} .r-미시험{background:var(--none-bg);color:var(--none)}
+
+/* OAI */
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:16px}
+.kv dt{color:var(--ink3)} .kv dd{margin:0;overflow-wrap:anywhere}
+pre.code{margin:0;padding:10px 12px;background:var(--sunk);border:1px solid var(--line);border-radius:6px;font:14px/1.45 var(--mono);overflow:auto;max-height:70vh;white-space:pre}
+pre.code .a{color:var(--pass)} pre.code .d{color:var(--fail)} pre.code .h{color:var(--ink3)} pre.code .f{font-weight:700}
+.ref{display:inline-block;border-radius:9px;padding:0 6px;font-size:13px;font-weight:600;background:var(--accent-bg);color:var(--accent);margin-right:4px}
+
+/* 회차 */
+.ph{background:var(--surface);border:1px solid var(--line);border-radius:10px;margin-bottom:14px;overflow:hidden}
+.ph.off{opacity:.75}
+.ph-h{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line2);background:var(--sunk)}
+.ph-h .id{font-family:var(--mono);font-weight:700;font-size:17px}
+.ph-h .t{font-weight:650}
+.tcs{display:inline-flex;gap:3px;flex-wrap:wrap}
+.tcs span{font-family:var(--mono);font-size:13.5px;border-radius:4px;padding:0 5px;background:var(--accent-bg);color:var(--accent)}
+.ph-b{display:grid;grid-template-columns:minmax(0,900px) minmax(0,1fr);gap:8px 24px;padding:12px 16px}
+.phs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,1300px),1fr));gap:0 16px;align-items:start}
+@media (max-width:980px){.ph-b{grid-template-columns:1fr}.grid2{grid-template-columns:1fr!important}}
+.vt{font-weight:650;font-size:15.5px;margin:6px 0 2px}
+.vt .skip{font-weight:500;color:var(--partial);margin-left:6px}
+ol.steps,ul.looks{margin:4px 0 8px;padding-left:20px;font-size:15.5px;color:var(--ink2)}
+.dg svg{display:block;width:100%;max-width:900px;height:auto}
+.dg text{font-family:inherit}
+
+/* 작업 창 */
+.dock{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -4px 14px rgb(0 0 0 / .08);z-index:10}
+.dock-h{display:flex;gap:10px;align-items:center;padding:8px clamp(16px,2vw,32px);flex-wrap:wrap}
+.dock-h b{font-size:16px}
+.dock-h .grow{flex:1}
+.term{margin:0;background:var(--term-bg);color:var(--term-ink);font:14.5px/1.45 var(--mono);padding:10px clamp(16px,2vw,32px);height:var(--term-h,34vh);overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.term .b{font-weight:700} .term .dm{opacity:.55} .term .cr{color:#ff7b72} .term .cy{color:#e3b341} .term .cg{color:#56d364}
+.dock.min .term{display:none}
+
+/* 시험 항목 */
+.tov{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.tovi{display:flex;flex-direction:column;gap:2px;border:1px solid var(--line);border-radius:8px;padding:10px 14px;text-decoration:none;color:inherit;background:var(--sunk)}
+.tovi:hover{border-color:var(--accent)} .tovi b{font-size:17px} .tovi span{font-family:var(--mono);font-size:14px;color:var(--accent)} .tovi small{font-size:14px;color:var(--ink3)}
+.tp h2 .fl{font-family:var(--mono);font-weight:500;margin-left:6px}
+.tp-b{display:grid;grid-template-columns:minmax(0,900px) minmax(0,1fr);gap:16px 24px;align-items:start}
+@media (max-width:1500px){.tp-b{grid-template-columns:1fr}}
+.figs{display:flex;flex-direction:column;gap:14px}
+.fig{margin:0;border:1px solid var(--line2);border-radius:8px;padding:10px 12px;background:var(--surface)}
+.fig figcaption{font-weight:650;font-size:15px;color:var(--ink2);margin-bottom:6px}
+.fig svg{display:block;width:100%;height:auto}
+.fig svg text{font-family:inherit}
+.fig .ml{font-size:14px;fill:var(--ink)} .fig .ms{font-size:13px;fill:var(--ink2)} .fig .mv{font-size:13px;font-weight:600;fill:var(--ink)}
+.fig .lh{font-size:15px;font-weight:650;fill:var(--ink)} .fig .ic{font-size:13px;font-weight:700;fill:var(--ink)} .fig .ax{font-size:12px;fill:var(--ink3)}
+.fig .ml.x,.fig .ms.x{fill:var(--fail)} .fig .acc{fill:var(--accent);font-weight:650}
+.fig .lane{fill:var(--sunk);stroke:var(--ink3);stroke-width:1.2} .fig .life{stroke:var(--line);stroke-width:1.5;stroke-dasharray:4 4}
+.fig .ar{stroke:var(--ink2);stroke-width:1.6;fill:none} .fig .ah{fill:var(--ink2)} .fig .ar.x{stroke:var(--fail)} .fig .ah.x{fill:var(--fail)}
+.fig .act{fill:var(--check-bg);stroke:var(--check);stroke-width:1} .fig .act.x{fill:var(--fail-bg);stroke:var(--fail)}
+.fig .bar{fill:var(--blocked-bg);stroke:var(--line)} .fig .bar.hl{fill:var(--accent)} .fig .bar.ue{fill:var(--ue)}
+.fig .cell{fill:none;stroke:var(--line2)} .fig .cf.dl{fill:var(--check-bg);stroke:var(--check)} .fig .cf.ul{fill:var(--pass-bg);stroke:var(--pass)} .fig .cf.x{fill:var(--fail-bg);stroke:var(--fail);stroke-width:2}
+.fig .cl{font-size:13px;font-weight:600} .fig .cl.dl{fill:var(--check)} .fig .cl.ul{fill:var(--pass)} .fig .cl.x{fill:var(--fail)}
+.fig .br{stroke:var(--ink3);stroke-width:1.4;fill:none} .fig .lbg{fill:var(--surface);stroke:var(--line)}
+.fig .lnk{stroke:var(--ink3);stroke-width:2} .fig .lnk.on{stroke:var(--accent);stroke-width:4}
+.fig .ico{fill:var(--sunk);stroke:var(--ink);stroke-width:1.5} .fig .icf{fill:var(--ink2)} .fig .pan{fill:var(--accent-bg);stroke:var(--accent)}
+.fig .box{fill:var(--sunk);stroke:var(--line)}
+.tcchip{cursor:pointer} .tcchip rect{fill:var(--accent-bg);stroke:none} .tcchip text{font:600 12px var(--mono);fill:var(--accent)}
+.tcchip.on rect{fill:var(--accent)} .tcchip.on text{fill:var(--surface)}
+.tchip{display:inline-block;font:600 12.5px var(--mono);border-radius:9px;padding:0 7px;margin:3px 3px 0 0;background:var(--accent-bg);color:var(--accent);cursor:pointer}
+.tchip.on{background:var(--accent);color:var(--surface)}
+table.mx th.rl{background:var(--sunk);white-space:nowrap;font-size:15px;color:var(--ink)} table.mx td.mk{background:var(--partial-bg);color:var(--partial);font-weight:650}
+table.tct tr.on td{background:var(--accent-bg)} table.tct .pm{display:inline-block;font-size:13.5px;font-weight:650;padding:1px 8px;border-radius:5px;background:var(--sunk);color:var(--ink2);margin-right:4px} table.tct .pm.mk{background:var(--partial-bg);color:var(--partial)} table.tct td.wh{color:var(--ink2)}
+/* 시험 항목 표: 묶음(상자)마다 열 너비가 달라지지 않게 고정 비율 */
+table.fixw{table-layout:fixed} table.fixw td,table.fixw th{overflow-wrap:anywhere} table.fixw th,table.fixw td.nw{white-space:normal}
+.phc{border:0;border-radius:4px;padding:1px 8px;font:600 13.5px var(--mono);background:var(--none-bg);color:var(--ink2);cursor:pointer;white-space:nowrap}
+.phc:hover{background:var(--accent-bg);color:var(--accent)} .phc.scan{cursor:default;font-family:inherit}
+/* 그룹·카탈로그·실행 */
+.grp button.co{font-weight:500;color:var(--ink3)} .grp button.co[aria-pressed=true]{color:var(--surface)}
+.grp button{padding:5px 11px}
+.catd td{background:var(--sunk);font-size:14.5px;color:var(--ink2)} .catd dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:2px 0}
+.catd dt{font-weight:650;color:var(--ink);white-space:nowrap} .catd dd{margin:0;white-space:pre-wrap}
+tr.cx{cursor:pointer} tr.cx:hover td{background:var(--sunk)}
+.xl{font-size:13px;color:var(--ink3);white-space:nowrap}
+.phbtn{gap:6px;margin:4px 0 2px}.phbtn .fl{margin-right:4px}
+.runf{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px 14px;margin:6px 0 10px}
+.runf label{display:flex;gap:8px;align-items:baseline;font-size:15px;cursor:pointer}
+.runf label.off{opacity:.5;cursor:not-allowed}
+.opts{display:grid;grid-template-columns:auto minmax(0,320px) 1fr;gap:6px 10px;align-items:center;margin:4px 0 10px;font-size:15px}
+.opts input[type=text]{border:1px solid var(--line);border-radius:6px;padding:4px 8px;font:14px var(--mono);background:var(--surface);color:var(--ink);width:100%}
+textarea.env{width:100%;min-height:60px;border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:14px var(--mono);background:var(--surface);color:var(--ink)}
+.dock-p{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:0 clamp(16px,2vw,32px) 8px;font-size:14px}
+.pc{border-radius:4px;padding:1px 9px;font:600 13.5px var(--mono);background:var(--none-bg);color:var(--ink3)}
+.pc.done{background:var(--pass-bg);color:var(--pass)} .pc.cur{background:var(--check-bg);color:var(--check)} .pc.ana{background:var(--partial-bg);color:var(--partial)}
+.dock-csv{background:var(--surface);height:var(--term-h,34vh);overflow:auto;padding:8px clamp(16px,2vw,32px);border-top:1px solid var(--line)}
+.dock-csv h4{margin:10px 0 4px;font-size:14.5px} .dock-csv table.t{font-size:13px;width:auto} .dock-csv td{font-family:var(--mono);white-space:nowrap}
+.dock.min .dock-csv{display:none}
+.gate{border-width:2px;border-color:var(--accent)} .gate.ok{border-color:var(--pass)} .gate.bad{border-color:var(--fail)} .gate h2{font-size:21px}
+.gate.live{border-color:var(--check);background:linear-gradient(180deg,var(--check-bg),var(--surface) 140px)}
+.st.big{font-size:15px;padding:2px 12px}
+.stepper{display:flex;align-items:center;gap:0;margin:14px 0 10px;flex-wrap:wrap;row-gap:10px}
+.stp{display:flex;align-items:center;gap:10px;padding:8px 14px;border-radius:10px;background:var(--sunk);border:1px solid var(--line)}
+.stp .dot{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:700;background:var(--none-bg);color:var(--ink3)}
+.stp .sl{display:flex;flex-direction:column;line-height:1.25} .stp .sl span{font-size:13.5px;color:var(--ink3);max-width:220px}
+.stp.done{border-color:var(--pass)} .stp.done .dot{background:var(--pass);color:#fff}
+.stp.cur{border-color:var(--check);box-shadow:0 0 0 3px var(--check-bg)} .stp.cur .dot{background:var(--check);color:#fff;animation:pulse 1.6s infinite}
+.stp.ana{border-color:var(--partial);box-shadow:0 0 0 3px var(--partial-bg)} .stp.ana .dot{background:var(--partial);color:#fff;animation:pulse 1.6s infinite}
+.stp.cur .sl span,.stp.ana .sl span{color:var(--ink)}
+.stepper .bar{width:28px;height:3px;background:var(--line)}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgb(46 100 176 / .5)}70%{box-shadow:0 0 0 10px rgb(46 100 176 / 0)}100%{box-shadow:0 0 0 0 rgb(46 100 176 / 0)}}
+@media (prefers-reduced-motion:reduce){.stp .dot{animation:none!important}}
+.anote{background:var(--partial-bg);color:var(--partial);border-radius:6px;padding:6px 12px;margin:6px 0;font-weight:600}
+.now{border:1px solid var(--check);border-radius:10px;background:var(--surface);margin-top:8px}
+.now-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid var(--line2);font-size:16px}
+.now-b{display:grid;grid-template-columns:minmax(0,900px) minmax(0,1fr);gap:8px 24px;padding:10px 16px}
+@media (max-width:1200px){.now-b{grid-template-columns:1fr}}
+.cyc{padding:10px 16px 0} .cyc-h{display:flex;justify-content:space-between;font-size:15px}
+.pbar{height:12px;border-radius:6px;background:var(--none-bg);overflow:hidden;margin-top:4px} .pbar i{display:block;height:100%;background:linear-gradient(90deg,var(--check),var(--pass));transition:width .6s}
+.met{display:grid;grid-template-columns:auto 1fr;gap:20px;align-items:end;margin-top:14px}
+@media (max-width:900px){.met{grid-template-columns:1fr}}
+.kpis{display:flex;gap:10px;flex-wrap:wrap}
+.kpi{border:1px solid var(--line);border-radius:8px;padding:8px 14px;background:var(--sunk);display:flex;flex-direction:column;min-width:130px}
+.kpi span{font-size:13px;color:var(--ink3)} .kpi b{font-size:22px} .kpi b.g{color:var(--pass)} .kpi b.r{color:var(--fail)}
+.spark{display:flex;align-items:flex-end;gap:3px;height:64px;border-bottom:1px solid var(--line);padding:0 2px}
+.spark i{flex:1;max-width:28px;background:var(--pass);border-radius:3px 3px 0 0;opacity:.85} .spark i.f{background:var(--fail)}
+.prepg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,clamp(212px,calc(7vw + 100px),300px)),1fr));gap:16px;align-items:start;margin-bottom:16px}   /* 칸 = 카드 반 폭: 보통 카드 2칸, 설정·작업 기록·입력 파일 3칸(1.5배). 칸 최소 폭은 화면이 넓을수록 커짐(212→300px) → 카드도 조금씩 넓어짐 */
+.prepg>.card,.prepg>.lego,.prepg>#prep>.card,.prepg>#prep>.lego{grid-column:span 2} .prepg>.big,.prepg>.lego.big{grid-column:span 3}
+@media (max-width:520px){.prepg>.card,.prepg>.lego,.prepg>#prep>.card,.prepg>#prep>.lego,.prepg>.big,.prepg>.lego.big{grid-column:1/-1}}
+.prepg>.card,.prepg>#prep>.card{margin-bottom:0} #prep.contents{display:contents} .prepg>.wide,.prepg>#prep>.wide,.prepg>#prep>.lego.wide{grid-column:1/-1} .setupfig svg{width:100%;height:auto;display:block;margin-top:8px} #setup-d>summary{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap} #setup-d .chev{display:inline-block;transition:transform .15s;color:var(--ink3)} #setup-d[open] .chev{transform:rotate(90deg)} #setup-d .sd-t::after{content:"펼치기"} #setup-d[open] .sd-t::after{content:"접기"} #setup-d .grow{flex:1} #setup-d>summary{cursor:pointer;list-style:none} #setup-d>summary::-webkit-details-marker{display:none} .chips{display:flex;gap:6px;flex-wrap:wrap}
+.srcs{display:flex;flex-direction:column;gap:6px;margin:8px 0} .srcs label{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;cursor:pointer}
+details.clone{margin-top:10px} details.clone .opts{grid-template-columns:auto minmax(0,1fr)} details.clone .opts .fl{grid-column:2;margin-top:-4px}
+.btn.big{font-size:18px;padding:10px 28px;border-radius:8px} .btn.warnb{background:var(--partial);border-color:var(--partial);color:#fff}
+.lastrun{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:4px 0 10px;font-size:15px}
+ul.fixl{margin:6px 0 10px;padding-left:20px;font-size:14.5px} ul.fixl li.no{color:var(--fail)} ul.fixl li.warn{color:var(--partial)}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <div class="brand"><img class="logo" src="/art/etri.svg" alt="ETRI" onerror="this.remove()"><h1>OAI L2/L3 기능 시험<span class="grp" id="grp" role="group" aria-label="시험 그룹"></span></h1></div>
+      <div class="topr"><div class="who" id="who"></div><a class="me" href="https://github.com/HyunwooCho" target="_blank" rel="noopener" title="만든 사람: tenace"><img src="/art/tenace.png" alt="tenace" onerror="this.parentNode.remove()"></a></div>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="env" aria-selected="true">환경</button>
+      <button role="tab" data-tab="tests" aria-selected="false">시험 항목</button>
+      <button role="tab" data-tab="oai" aria-selected="false">OAI 코드</button>
+      <button role="tab" data-tab="phases" aria-selected="false">회차</button>
+      <button role="tab" data-tab="runs" aria-selected="false">결과</button>
+    </nav>
+  </div>
+</header>
+<main class="wrap" id="main"></main>
+
+<div class="dock min" id="dock" hidden>
+  <div class="dock-h">
+    <b id="dock-t">작업</b><span class="fl" id="dock-s"></span><span class="grow"></span>
+    <select id="dock-sel" class="btn sm" aria-label="작업 고르기"></select>
+    <button class="btn sm danger" id="dock-stop" hidden>중지</button>
+    <button class="btn sm" id="dock-tog">펼치기</button>
+  </div>
+  <div class="dock-p" id="dock-p" hidden></div>
+  <pre class="term" id="term" aria-live="off"></pre>
+  <div class="dock-csv" id="dock-csv" hidden></div>
+</div>
+
+<script>
+"use strict";
+const TOKEN = "__TOKEN__";
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const api = async (path, body) => {
+  const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json", "X-Token": TOKEN }, body: JSON.stringify(body) } : {});
+  const j = await r.json().catch(() => ({ error: `응답 오류 (${r.status})` }));
+  if (!r.ok) throw new Error(j.error || r.status);
+  return j;
+};
+const ago = t => { const s = Date.now() / 1000 - t; return s < 60 ? `${s | 0}초 전` : s < 3600 ? `${s / 60 | 0}분 전` : s < 86400 ? `${s / 3600 | 0}시간 전` : `${s / 86400 | 0}일 전`; };
+const dur = s => s < 60 ? `${s | 0}초` : s < 3600 ? `${s / 60 | 0}분 ${s % 60 | 0}초` : `${s / 3600 | 0}시간 ${(s % 3600) / 60 | 0}분`;
+const S = { group: localStorage.getItem("tw.group") || "BL", tab: (["env", "tests", "oai", "phases", "runs"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "env"), st: null, cat: null };
+
+/* ------------------------------------------------------------- 상태 */
+async function load(refresh) {
+  S.prepR = !!refresh;
+  try { S.st = await api("/api/state" + (refresh ? "?refresh=1" : "")); }
+  catch (e) { $("#main").innerHTML = `<div class="card"><h2>서버 연결 실패</h2><p class="msg err">${esc(e.message)}</p></div>`; return; }
+  if (!S.st.groups[S.group]) S.group = "BL";
+  header(); show(S.tab); dockSync();
+}
+function header() {
+  const st = S.st;
+  $("#grp").innerHTML = Object.keys(st.groups).map(g => { const i = st.groups[g];
+    return `<button data-g="${g}" class="${i.catalog_only ? "co" : ""}" aria-pressed="${g === S.group}" title="${esc(i.catalog_only ? `${i.title} — 시험 스크립트 없음 (시험 항목만)` : (i.error || i.script))}">${g}${i.error ? ' <span class="bad">!</span>' : ""}</button>`; }).join("");
+  $("#grp").onclick = e => { const b = e.target.closest("[data-g]"); if (!b) return; S.group = b.dataset.g; localStorage.setItem("tw.group", S.group); header(); show(S.tab); };
+  $("#who").innerHTML = (st.root ? `<span>root${st.user && st.user !== "root" ? ` (사용자 ${esc(st.user)})` : ""}</span>` : `<span class="pill warn" title="check·run 같은 작업은 sudo로 띄운 서버에서만">보기 전용 (작업 실행은 sudo python3 test_web.py)</span>`)
+    + (st.job ? `<button class="pill run" id="jobpill">${esc(st.job.title)} · ${esc(st.job.group)} 진행 중</button>` : "");
+  const jp = $("#jobpill"); if (jp) jp.onclick = () => openDock(st.job.id, true);
+}
+const TABS = ["env", "tests", "oai", "phases", "runs"];
+addEventListener("hashchange", () => { const t = location.hash.slice(1); if (S.st && TABS.includes(t) && t !== S.tab) show(t); });   // 탭 이름이 아닌 #(쪽 안 이동)은 무시
+document.querySelector("nav.tabs").onclick = e => { const b = e.target.closest("[data-tab]"); if (b) show(b.dataset.tab); };
+function show(tab) {
+  const I = S.st.groups[S.group];
+  if (I.catalog_only) tab = "tests";   // 스크립트 없는 그룹은 시험 항목만
+  S.tab = tab; history.replaceState(null, "", "#" + tab);
+  document.querySelectorAll("nav.tabs button").forEach(b => { b.setAttribute("aria-selected", b.dataset.tab === tab); b.hidden = !!I.catalog_only && b.dataset.tab !== "tests"; });
+  ({ env: viewEnv, tests: viewTests, oai: viewOai, phases: viewPhases, runs: viewRuns }[tab] || viewEnv)(I);
+}
+
+
+/* ------------------------------------------------------------- 환경 탭 레고 블록 */
+const LEGO = ["#fde2e4", "#d8efe6", "#fff1c1", "#dbe7f6", "#eadcf3", "#ffe3cc", "#dff0d8", "#e3e0f5"];
+const LEGO_D = ["#3b2a31", "#1f3530", "#3a3422", "#203043", "#30283c", "#3a2c22", "#233425", "#2a2840"];
+const legoColor = i => (matchMedia("(prefers-color-scheme: dark)").matches ? LEGO_D : LEGO)[i % LEGO.length];
+let legoN = 0, legoRaf = 0;
+const legoRO = new ResizeObserver(() => legoLater());
+function legoLater() { cancelAnimationFrame(legoRaf); legoRaf = requestAnimationFrame(legoLayout); }
+function lego() {   // 환경 탭의 카드 묶음(.grid2, .prepg): 카드마다 감싸고(.lego) 아래 남는 자리에 블록, 줄 끝 빈 칸에도 블록
+  if (S.tab !== "env") return;
+  legoN = 0;
+  document.querySelectorAll("#main .grid2, #main .prepg").forEach(G => {
+    G.classList.add("lg");
+    [...G.querySelectorAll(":scope > .card, :scope > #prep > .card")].forEach(c => {
+      const w = document.createElement("div"); w.className = "lego" + (c.classList.contains("wide") ? " wide" : "") + (c.classList.contains("big") ? " big" : "");
+      c.replaceWith(w); w.appendChild(c);
+      const f = document.createElement("div"); f.className = "lego-fill"; f.setAttribute("aria-hidden", "true"); w.appendChild(f);
+      legoRO.observe(c);
+    });
+    legoRO.observe(G);
+  });
+  legoLayout();
+}
+function legoLayout() {   // 줄 맞춤: 카드 너비를 늘이거나 줄여 줄마다 오른쪽 끝까지 꽉 채움 (빈 칸 없음)
+  if (S.tab !== "env") return;
+  document.querySelectorAll("#main .lg").forEach(G => {
+    G.querySelectorAll(".lego-cell").forEach(x => x.remove());
+    const W = G.clientWidth, gap = parseFloat(getComputedStyle(G).columnGap) || 16;
+    // 기준 너비: 보통 카드 Pn(화면이 넓을수록 480→680px), big(설정·작업 기록·입력 파일) 1.5배. 최소 너비: 보통 400, big 600
+    const Pn = Math.max(480, Math.min(680, W * 0.24)), MIN = { n: 400, b: 600 };
+    const items = [...G.querySelectorAll(":scope > .lego, :scope > #prep > .lego")].map(w => {
+      const big = w.classList.contains("big"), wide = w.classList.contains("wide");
+      return { w, wide, p: big ? Pn * 1.5 : Pn, m: big ? MIN.b : MIN.n };
+    });
+    // 줄 채우기: 다음 카드가 기준 너비의 절반 이상 들어가고 모두 최소 너비를 지킬 수 있으면 같은 줄, 아니면 다음 줄
+    const lines = []; let line = [];
+    const fits = L => { const sum = L.reduce((a, x) => a + x.p, 0), k = (W - gap * (L.length - 1)) / sum; return L.every(x => x.p * k >= x.m); };
+    for (const it of items) {
+      if (it.wide) { if (line.length) lines.push(line); lines.push([it]); line = []; continue; }
+      const L = [...line, it], sum = L.reduce((a, x) => a + x.p, 0) + gap * (L.length - 1);
+      if (line.length && (sum > W + it.p / 2 || !fits(L))) { lines.push(line); line = [it]; } else line = L;
+    }
+    if (line.length) lines.push(line);
+    for (const L of lines) {
+      const sum = L.reduce((a, x) => a + x.p, 0), room = W - gap * (L.length - 1);
+      L.forEach(x => { const wpx = L.length === 1 ? W : Math.floor(x.p / sum * room * 100) / 100 - 0.02;   // 한 줄에 하나면 줄 전체
+        x.w.style.width = wpx + "px"; x.w.style.gridColumn = ""; x.w.dataset.span = ""; });
+    }
+  });
+  document.querySelectorAll("#main .lego").forEach(w => {
+    const c = w.firstElementChild, f = w.querySelector(":scope > .lego-fill"); if (!c || !f) return;
+    const top = c.offsetHeight + 16, room = w.clientHeight - top;
+    f.style.top = top + "px"; f.hidden = room < 18;
+  });
+  legoPaint();
+}
+function legoPaint() {   // 맞닿은(틈 24px 안, 가로나 세로로 겹치는) 블록끼리는 다른 색: 위→아래, 왼→오 순서로 쓸 수 있는 색 중 하나
+  const B = [...document.querySelectorAll("#main .lego-cell, #main .lego-fill:not([hidden])")].map(el => ({ el, r: el.getBoundingClientRect() }))
+    .filter(b => b.r.width > 0 && b.r.height > 0).sort((a, b) => a.r.top - b.r.top || a.r.left - b.r.left);
+  const near = (a, b) => { const g = 24, ov = (a0, a1, b0, b1) => Math.min(a1, b1) - Math.max(a0, b0);
+    return (ov(a.left, a.right, b.left, b.right) > -g && ov(a.top, a.bottom, b.top, b.bottom) > -g); };
+  B.forEach((b, i) => {
+    const used = new Set(B.slice(0, i).filter(o => near(o.r, b.r)).map(o => o.c));
+    let c = i % LEGO.length; for (let k = 0; k < LEGO.length && used.has(c); k++) c = (c + 1) % LEGO.length;
+    b.c = c; b.el.style.setProperty("--lg", legoColor(c));
+  });
+}
+addEventListener("resize", legoLater);
+/* ------------------------------------------------------------- 환경 */
+function viewEnv(I) {
+  const env = S.st.envs[S.group] || {}, P = I.paths || {}, run = S.st.job;
+  const busy = !!run, noroot = !S.st.root;
+  const files = (I.files || []).map(f => `<tr><td class="nw">${esc(f.role)}</td><td class="p">${esc(f.path)}</td><td class="nw">${f.exists ? '<span class="st ok">있음</span>' : '<span class="st no">없음</span>'}</td></tr>`).join("");
+  const bins = Object.entries(I.bins || {}).map(([b, ok]) => `<tr><td class="nw">${esc(b)}</td><td class="p">${esc((P.BUILD_DIR || "") + "/" + b)}</td><td class="nw">${ok ? '<span class="st ok">있음</span>' : '<span class="st no">없음 (빌드 필요)</span>'}</td></tr>`).join("")
+    + (I.paths ? `<tr><td class="nw">T-tracer record</td><td class="p">${esc((P.OAI_DIR || "") + "/common/utils/T/tracer/record")}</td><td class="nw">${I.tracer ? '<span class="st ok">있음</span>' : '<span class="st no">없음 (make 필요)</span>'}</td></tr>` : "");
+  const myJobs = S.st.jobs.filter(j => j.group === S.group);
+  $("#main").innerHTML = gateCard(I, myJobs) + `<div class="prepg" id="envg"><div id="prep" class="contents"><div class="card"><p class="fl">준비 상태 불러오는 중…</p></div></div>` + `
+    <div class="card big">
+      <h2>설정 · ${esc(I.title || S.group)}</h2>
+      <p class="sub">비워 두면 스크립트 기본값. OAI 소스·결과 디렉터리는 스크립트 옆 <code>${esc(I.env_file ? I.env_file.split("/").pop() : "env 파일")}</code>에 저장 → 터미널에서 스크립트를 돌릴 때도 같은 값</p>
+      ${I.error ? `<p class="msg err">${esc(I.error)}</p>` : ""}
+      <div class="form">
+        <label for="f-sc">스크립트</label><input id="f-sc" value="${esc(I.script || "")}" placeholder="/home/…/${({ NT: "ntn_test.sh", RC: "redcap_test.sh", BL: "baseline_test.sh" })[S.group]}">
+        <label for="f-oai">OAI 소스</label><input id="f-oai" value="${esc(env.OAI_DIR || "")}" placeholder="${esc(P.OAI_DIR || "")}" ${I.error ? "disabled" : ""}>
+        <span class="eff">지금 쓰는 값: ${esc(P.OAI_DIR || "-")}</span>
+        <label for="f-out">결과 디렉터리</label><input id="f-out" value="${esc(env.OUT_ROOT || "")}" placeholder="${esc(P.OUT_ROOT || "")}" ${I.error ? "disabled" : ""}>
+        <span class="eff">지금 쓰는 값: ${esc(P.OUT_ROOT || "-")}</span>
+      </div>
+      <div class="row" style="margin-top:12px"><button class="btn pri" id="f-save">저장</button><span class="msg" id="f-msg"></span></div>
+    </div>
+    <div class="card big">
+      <h2>작업 기록</h2>
+      <p class="sub">check는 위 실행 카드에서. ${S.group === "BL" ? "" : "scan: OAI 소스 정적 점검 (판정 근거 코드 위치). "}행을 누르면 그 작업의 로그</p>
+      <div class="row">
+        ${S.group === "BL" ? "" : `<button class="btn" data-job="scan" ${busy || I.error ? "disabled" : ""}>scan 실행</button>`}
+        ${busy ? `<span class="fl">다른 작업이 돌고 있음: ${esc(run.title)} (${esc(run.group)})</span>` : noroot ? `<span class="fl">check는 sudo로 띄운 서버에서만</span>` : ""}
+      </div>
+      <p class="msg" id="j-msg"></p>
+      ${myJobs.length ? `<div class="tw" style="margin-top:8px"><table class="t"><thead><tr><th>작업</th><th>시작</th><th>상태</th><th></th></tr></thead><tbody>
+        ${myJobs.map(j => `<tr class="click" data-open="${esc(j.id)}"><td>${esc(j.title)}</td><td>${esc(ago(j.start))}</td><td>${jobState(j)}</td><td><button class="btn sm">로그</button></td></tr>`).join("")}
+      </tbody></table></div>` : ""}
+    </div>
+    <div class="card big"><h2>입력 파일</h2><p class="sub">${S.group === "NT" ? "NTN conf가 없으면 ./ntn_test.sh init (BL 파일에서 만듦)" : S.group === "RC" ? "RC conf·xml이 없으면 ./redcap_test.sh init (BL 파일에서 만듦)" : S.group === "RN" ? "RN conf·xml이 없으면 ./rc_ntn_test.sh init (NT gnb_ntn.conf·ue_ntn.conf + RC RedCap 블록·uecap_rc.xml에서 만듦)" : "BL 파일은 직접 준비 (RC·NT init의 입력)"}</p>
+      <div class="tw"><table class="t"><thead><tr><th>파일</th><th>경로</th><th>상태</th></tr></thead><tbody>${files || '<tr><td colspan="3">-</td></tr>'}</tbody></table></div></div>
+  </div>`;
+  $("#f-save").onclick = async () => {
+    const m = $("#f-msg"); m.className = "msg"; m.textContent = "저장 중…";
+    try {
+      const sc = $("#f-sc").value.trim();
+      if (sc !== (I.script || "")) await api("/api/config", { group: S.group, script: sc });
+      if (!$("#f-oai").disabled) await api("/api/config", { group: S.group, env: { OAI_DIR: $("#f-oai").value.trim(), OUT_ROOT: $("#f-out").value.trim() } });
+      m.className = "msg ok"; m.textContent = "저장 완료"; await load(true);
+    } catch (e) { m.className = "msg err"; m.textContent = e.message; }
+  };
+  document.querySelectorAll("[data-job]").forEach(b => b.onclick = async () => {
+    const m = $("#j-msg"); m.className = "msg"; m.textContent = "시작하는 중…";
+    try { const r = await api("/api/jobs", { group: S.group, kind: b.dataset.job }); m.textContent = ""; await load(); openDock(r.job.id, true); }
+    catch (e) { m.className = "msg err"; m.textContent = e.message; }
+  });
+  document.querySelectorAll("[data-open]").forEach(tr => tr.onclick = () => openDock(tr.dataset.open, true));
+  bindRun(I);
+  lego();
+  prepLoad(I, S.prepR); S.prepR = false;
+  const gc = $("#gate-check"); if (gc) gc.onclick = async () => {
+    try { const r = await api("/api/jobs", { group: S.group, kind: "check" }); await load(); openDock(r.job.id, true); } catch (e) { alert(e.message); } };
+}
+/* 환경 탭 맨 위: check가 끝나야 실행 카드가 열림 (점검 결과 요약 + 실행 설정 + 큰 실행 버튼) */
+function gateCard(I, myJobs) {
+  if (I.error) return "";
+  const ck0 = myJobs.find(j => j.kind === "check"), lrj = myJobs.find(j => j.kind === "run"), run = S.st.job, mine = run && run.group === S.group;
+  const used = ck0 && lrj && lrj.start >= (ck0.end || ck0.start);   // 실행 전에는 늘 새 check: 마지막 check 뒤에 이미 실행했으면 다시
+  const ck = used ? null : ck0;
+  if (mine && run.kind === "run") { setTimeout(() => livePoll(I, run), 0); return `<div class="card gate live" id="live"><h2>시험 실행 중 · ${esc(run.title)}</h2><p class="fl">진행 상황 불러오는 중…</p></div>`; }
+  if (!ck || ck.state === "running" || ck.state === "lost") {
+    const busy = ck && ck.state === "running";
+    return `<div class="card gate"><h2>${busy ? "check 진행 중…" : "실행하려면 먼저 check"}</h2>
+      <p class="sub">${busy ? "끝나면 이 자리에 실행 버튼이 열림" : used ? `마지막 check(${esc(ago(ck0.end || ck0.start))}) 뒤에 이미 실행함 — 실행할 때마다 새로 check (빌드·훅·코어망이 그새 바뀌었을 수 있음)` : "도구·입력 파일·시험용 훅·설정·코어망 점검이 끝나면 이 자리에 실행 버튼이 열림"}</p>
+      ${used ? lastRun(myJobs) : ""}
+      ${busy ? "" : `<button class="btn big pri" id="gate-check" ${run || !S.st.root ? "disabled" : ""}>check 실행</button> <span class="fl">${run ? `다른 작업이 돌고 있음: ${esc(run.title)} (${esc(run.group)})` : !S.st.root ? "check·실행은 sudo로 띄운 서버에서만" : ""}</span>`}</div>`;
+  }
+  const fix = ck.fix, warn = ck.warn, bad = fix > 0;
+  const head = fix == null ? `<span class="st warn">점검 요약을 읽지 못함</span>` : bad ? `<span class="st no">고칠 것 ${fix}건</span>` : `<span class="st ok">고칠 것 없음</span>`;
+  return `<div class="card gate${bad ? " bad" : " ok"}">
+    <div class="row" style="justify-content:space-between"><h2>실행 · ${esc(I.title)}</h2>
+      <span class="row">${head}${warn ? ` <span class="st warn">확인할 것 ${warn}건</span>` : ""} <span class="fl">check ${esc(ago(ck.end || ck.start))}</span>
+      <button class="btn sm" onclick="openDock('${esc(ck.id)}', true)">check 로그</button> <button class="btn sm" id="gate-check" ${run ? "disabled" : ""}>다시 check</button></span></div>
+    ${(ck.fix_lines || []).length ? `<ul class="fixl">${ck.fix_lines.map(l => `<li class="${/^(MISSING|FAIL|ERROR)/.test(l) ? "no" : "warn"}">${esc(l)}</li>`).join("")}</ul>` : ""}
+    ${(ck.fix_lines || []).some(l => /남은 OAI 프로세스/.test(l) && /^MISSING/.test(l)) ? `<div class="row"><button class="btn sm pri" onclick="const b=document.querySelector('[data-prep=kill_stale]'); b ? (b.scrollIntoView({block:'center'}), b.click()) : alert('지금은 남은 OAI 프로세스가 없음 (이미 정리됨). 아래 준비 카드를 새로 불러오면 확인됨')">남은 OAI 프로세스 정리</button><span class="fl">점검 뒤에 남은 것을 정리 (환경 탭의 [남은 OAI 프로세스] 카드와 같음)</span></div>` : ""}
+    ${lastRun(myJobs)}${runForm(I, bad)}</div>`;
+}
+function lastRun(myJobs) {   // 방금 끝난 실행 → 대시보드 바로 가기
+  const j = myJobs.find(x => x.kind === "run" && x.state !== "running");
+  if (!j || !j.run_dir) return "";
+  const n = j.run_dir.split("/").pop();
+  return `<div class="lastrun"><span>지난 실행 <b class="mono">${esc(n)}</b> · ${jobState(j)} · ${esc(ago(j.end || j.start))}</span>
+    <a class="btn sm pri" target="_blank" rel="noopener" href="/dashboard?data=${encodeURIComponent(`/api/runs/${j.group}/${n}/dash.json`)}&name=${encodeURIComponent(n)}">대시보드</a>
+    <button class="btn sm" onclick="openDock('${esc(j.id)}', true)">로그</button></div>`;
+}
+const jobState = j => j.state === "running" ? '<span class="st info">진행 중</span>' : j.state === "lost" ? '<span class="st warn">끝 표시 없음</span>'
+  : j.rc === 0 ? '<span class="st ok">완료</span>' : j.stop_requested ? `<span class="st warn">중지 (${j.rc})</span>` : `<span class="st no">실패 (${j.rc})</span>`;
+
+/* ------------------------------------------------------------- OAI 코드 */
+const HK_CLS = { NT: "hnt", RC: "hrc", BL: "na" }, HK_LAB = { NT: "NTN", RC: "RedCap", BL: "베이스라인" };   // 훅 그룹 색 (새 그룹은 여기에 더함)
+const HK_MARK = { "NTN-DIAG": ["ntn_", "hnt", "NTN"], "REDCAP-DIAG": ["rc_", "hrc", "RedCap"],
+  "NTFIX-DIAG": ["ntn_fix_", "hfix", "NTN 수정"], "RCFIX-DIAG": ["rc_fix_", "hfix", "RedCap 수정"] };   // …FIX-DIAG = 수정 패치 (<그룹>_fix_*.patch)   // 표지 → 패치 접두사, 색, 이름 (새 그룹은 여기에)
+function hookChips(f) {   // 파일 하나의 훅: 그룹(표지)별 색 칩 "이름… 줄 수"
+  const mk = f.marks || {}, ps = f.patches || [], out = [];
+  for (const m of Object.keys(mk)) {
+    const [pre, cls] = HK_MARK[m] || [m.replace(/-DIAG$/, "").toLowerCase() + "_", "info"];
+    if (!mk[m]) continue;
+    const own = p => p.startsWith(pre) && (/FIX-DIAG$/.test(m) || !p.startsWith(pre + "fix_"));   // 훅 칩에 수정 패치 이름이 섞이지 않게
+    const nm = ps.filter(own).map(p => p.slice(pre.length));
+    out.push(`<span class="st ${cls}" title="${esc(m)}${nm.length ?  " · " + ps.filter(own).join(", ") + ".patch" : " · 이 파일을 고치는 훅 패치 없음 (이전 형식·직접 넣은 표지)"}">${nm.length ? esc(nm.join(" · ")) : esc(m) + " (패치 없음)"}</span>`);
+  }
+  // 직접 수정: 표지가 없고 훅 패치에도 없는 줄. 훅과 같은 파일에 있어도 함께 표시 (direct가 없는 예전 서버 응답이면 훅이 없을 때만)
+  // 직접 수정 칩은 대시보드 코드 수정 표와 같이 "gNB 직접 수정" / "nrUE 직접 수정" 하나로
+  const isUE = /NR_MAC_UE|RRC\/NR_UE|NR_UE_|nr-ue\.c|nr-uesoftmodem|SCHED_NR_UE/.test(f.path || "");   // gNB 쪽은 회색 "직접 수정", UE 쪽은 갈색 "UE 직접 수정"
+  const side = isUE ? "UE " : "", dcl = isUE ? "ued" : "na";
+  if (f.direct || (f.direct === undefined && !out.length)) out.push(`<span class="st ${dcl}" title="표지 없는 수정: 훅 도구로 빠지지 않음 (훅을 모두 빼도 남음)">${side}직접 수정</span>`);
+  if (!out.length) out.push(`<span class="st ${dcl}" title="바뀐 줄이 공백뿐이거나 .c·.h가 아닌 파일">${side}직접 수정</span>`);
+  return out.join(" ");
+}
+async function viewOai(I) {
+  const m = $("#main"); m.innerHTML = `<div class="card"><p class="fl">불러오는 중…</p></div>`;
+  let G; try { G = await api("/api/git?group=" + S.group); } catch (e) { G = { error: e.message }; }
+  if (S.tab !== "oai") return;
+  if (G.error) { m.innerHTML = `<div class="card"><h2>OAI 코드</h2><p class="msg err">${esc(G.error)}</p><p class="fl">OAI 소스 디렉터리 지정 필요 (환경 탭)</p></div>`; return; }
+  const h = G.head || {};
+  m.innerHTML = `
+  <div class="grid2" style="grid-template-columns:minmax(0,1fr) minmax(0,2fr)">
+    <div class="card"><h2>현재 상태</h2><p class="sub mono">${esc(G.oai_dir)}</p>
+      <dl class="kv"><dt>브랜치</dt><dd>${esc(G.branch)}</dd><dt>커밋</dt><dd><code>${esc(h.short)}</code> ${esc(h.subject)}</dd>
+        <dt>작성</dt><dd>${esc(h.author)} · ${esc(h.date)}</dd>
+        <dt>수정 파일</dt><dd>${G.dirty.length ? `${G.dirty.length}개 <button class="btn sm" data-diff="">전체 diff</button>` : "없음 (커밋 그대로)"}</dd>
+        <dt>시험용 훅 줄</dt><dd>${G.hooks_lines ? `${Object.entries(G.hooks_by || {}).filter(([, n]) => n).map(([m, n]) => `<span class="st ${(HK_MARK[m] || [])[1] || "info"}" title="${esc(m)}">${esc((HK_MARK[m] || [])[2] || m)} ${n}줄</span>`).join(" ")} 소스에 들어 있음 (커밋하지 않은 변경)` : "없음"}</dd>
+        ${G.committed_lines ? `<dt>커밋에 든 표지 줄</dt><dd><span class="st warn">${G.committed_lines}줄</span> 지금 커밋(HEAD) 자체에 들어 있음 — 훅 도구로 빼지 못함<br><span class="fl mono">${esc((G.committed_files || []).join(", "))}${G.committed_files && G.committed_files.length >= 8 ? " …" : ""}</span></dd>` : ""}</dl>
+      ${G.dirty.length ? `<div class="tw" style="margin-top:10px"><table class="t"><thead><tr><th>상태</th><th>파일</th><th title="이 파일에 들어 있는 시험용 훅 (커밋하지 않은 변경의 표지 줄)">훅</th></tr></thead><tbody>
+        ${G.dirty.map(f => `<tr class="click" data-diff="${esc(f.path)}"><td class="m">${esc(f.st)}</td><td class="m" title="${esc(f.path)}">${esc(f.path.split("/").pop())}<br><span class="fl">${esc(f.path.split("/").slice(0, -1).join("/"))}</span></td>
+            <td>${hookChips(f)}</td></tr>`).join("")}</tbody></table></div>
+        <p class="fl"><span class="st hnt">NTN</span> NTN-DIAG (ntn_*.patch) · <span class="st hrc">RedCap</span> REDCAP-DIAG (rc_*.patch) · 한 파일에 같은 그룹 훅이 여럿이면 이름을 모두 적음. 직접 수정 = 표지가 없고 훅 패치에도 없는 변경 (UE 쪽 파일은 갈색 'UE 직접 수정') (훅 도구로 빠지지 않음, 훅과 같은 파일에 있으면 함께 표시)</p>` : ""}
+    </div>
+    <div class="card"><h2 id="cv-t">내용</h2><p class="sub" id="cv-s">왼쪽 수정 파일이나 아래 커밋 선택 시 표시</p><pre class="code" id="cv" hidden></pre></div>
+  </div>
+  <div class="card" style="margin-top:16px"><h2>커밋 히스토리</h2><p class="sub">최근 ${G.log.length}개 (선택 시 그 커밋의 변경 내용)</p>
+    <div class="tw" style="max-height:60vh;overflow:auto"><table class="t"><thead><tr><th>커밋</th><th>날짜</th><th>작성자</th><th>내용</th></tr></thead><tbody>
+    ${G.log.map(c => `<tr class="click" data-hash="${esc(c.short)}" data-subj="${esc(c.subject)}"><td class="m">${esc(c.short)}</td><td class="m">${esc(c.date)}</td><td>${esc(c.author)}</td>
+      <td>${(c.refs || "").split(", ").filter(Boolean).map(r => `<span class="ref">${esc(r)}</span>`).join("")}${esc(c.subject)}</td></tr>`).join("")}
+    </tbody></table></div></div>`;
+  const view = (t, s, txt) => { $("#cv-t").textContent = t; $("#cv-s").textContent = s; const p = $("#cv"); p.hidden = false; p.innerHTML = diffHtml(txt); p.scrollTop = 0; };
+  m.querySelectorAll("[data-diff]").forEach(el => el.onclick = async e => { e.stopPropagation(); const p = el.dataset.diff;
+    view("작업 트리 diff", p || "커밋 이후 모든 수정", "불러오는 중…"); const r = await api(`/api/git/diff?group=${S.group}&path=${encodeURIComponent(p)}`); view("작업 트리 diff", p || "커밋 이후 모든 수정", r.text); });
+  m.querySelectorAll("[data-hash]").forEach(el => el.onclick = async () => { const hh = el.dataset.hash;
+    view("커밋 " + hh, "", "불러오는 중…"); const r = await api(`/api/git/show?group=${S.group}&hash=${hh}`); view("커밋 " + hh, el.dataset.subj, r.text); });
+}
+const diffHtml = t => String(t).split("\n").map(l => `<span class="${l.startsWith("+++") || l.startsWith("---") || l.startsWith("diff ") ? "f" : l.startsWith("+") ? "a" : l.startsWith("-") ? "d" : l.startsWith("@@") ? "h" : ""}">${esc(l)}</span>`).join("\n");
+
+/* ------------------------------------------------------------- 시험 항목 */
+const PHOF = I => { const m = {}; (I.phases || []).forEach(p => { m[p.id] = p.id; p.variants.forEach(v => m[v.id] = p.id); }); return m; };
+async function loadCat(force) {
+  if (!S.cat || force) { try { S.cat = await api("/api/catalog"); } catch (e) { S.cat = { items: [], error: e.message }; } }
+  return S.cat;
+}
+const CATF = [["purpose", "검증 목적"], ["background", "배경"], ["pre", "사전조건"], ["proc", "시험 절차"], ["criteria", "합격 기준"], ["point", "측정 지점·산출물"],
+  ["spec", "Spec 참조"], ["rel", "Rel"], ["impl", "구현 상태"], ["result", "시험 결과"], ["action", "코드 액션"], ["evidence", "근거"], ["note", "비고"]];
+const catDetail = (c, span) => `<tr class="catd" hidden><td colspan="${span}"><dl>${CATF.filter(([k]) => c[k]).map(([k, l]) => `<dt>${l}</dt><dd>${esc(c[k])}</dd>`).join("")}</dl></td></tr>`;
+function catHead(cat, I, n) {
+  return `<div class="row" style="justify-content:space-between;align-items:flex-start"><h2>${esc(I.title)} · 시험 항목 ${n}개</h2>
+    <div class="row"><span class="xl">${cat.source ? `엑셀 ${esc(cat.version || cat.source)} (${esc(cat.generated || "")})` : esc(cat.error || "")}</span>
+    <label class="btn sm" title="TC 엑셀(xlsx)을 올리면 모든 그룹의 시험 항목을 갱신">엑셀 올리기<input type="file" id="xls" accept=".xlsx" hidden></label></div></div>`;
+}
+function bindCat(m) {
+  m.querySelectorAll("tr.cx").forEach(tr => tr.addEventListener("click", e => { if (e.target.closest("button,a")) return; const d = tr.nextElementSibling; if (d && d.classList.contains("catd")) d.hidden = !d.hidden; }));
+  const x = $("#xls"); if (x) x.onchange = async () => { const f = x.files[0]; if (!f) return;
+    try { const r = await fetch("/api/catalog", { method: "POST", headers: { "X-Token": TOKEN, "X-Name": encodeURIComponent(f.name), "Content-Type": "application/octet-stream" }, body: f });
+      const j = await r.json(); if (!r.ok) throw new Error(j.error); alert(`시험 항목 ${j.n}개 갱신 (${j.version || f.name})`); await loadCat(true); show("tests"); }
+    catch (e) { alert(e.message); } };
+}
+/* 스크립트 없는 그룹(IT·OH·AR): 엑셀 v1.14의 절차·합격 기준·측정 지점을 바탕으로 한 설명 그림(CATFIG)과 시험 방법 안(CATPLAN).
+   방법 갈래: 정적 = OAI 소스(gNB·UE·5GC)에서 기능 유무를 먼저 확인 → 없으면 gap 기록 / 재분석 = 이미 있는 BL·NT·RN 기록(pcap·로그)을 다시 셈
+             새 회차 = 이 틀(rfsim)에 회차를 더해 실측 / 구현 선행 = 기능이 없으면 수정 패치(또는 UE·5GC 쪽 지원)부터 */
+const PLAN_K = { "정적": "!정적 점검", "재분석": "기존 기록 재분석", "새 회차": "새 회차", "구현": "!구현 선행" };
+const CATPLAN = {
+  "IT-01": ["새 회차", "UE netns에서 수십 B UDP를 수~수십 초 간격으로 → gNB MAC 기록(T·MAC pcap)에서 SR → UL grant 간격, BSR 0·패딩만 실린 grant 비율", "NTN 셀(RN 구성)"],
+  "IT-02": ["새 회차", "UE 여러 대에 주기 소량 트래픽 → 자원 효율·지연 / 스케줄러 정책을 수정 패치로 바꿔 전후 비교", "IT-01"],
+  "IT-03": ["새 회차", "긴 idle(수 분) 뒤 한 패킷: 응용 송신 시각 → DN 수신 시각(DN tcpdump), 반복 분포", "IT-01"],
+  "IT-04": ["정적", "OAI gNB·UE에 SDT(sdt-Config, RRCResumeRequest + 데이터) 코드가 있는지 → 없으면 gap, 있으면 INACTIVE에서 소량 UL", "IT-06"],
+  "IT-05": ["정적", "CG-SDT 코드 유무 → 있으면 CG 자원 시점과 Koffset 정합(NT-07 방식)", "IT-04 · NT-07"],
+  "IT-06": ["정적", "RRCRelease suspendConfig·RRCResume이 gNB·nrUE에 있는지 → 있으면 INACTIVE 유지 중 gNB 자원(context·메모리)", "NT-26"],
+  "IT-07": ["재분석", "BL·NT 반복 회차의 pcap에서 1회 접속~데이터~해제의 메시지 수·바이트를 계층별로 세고 데이터 바이트와 비율", "–"],
+  "IT-08": ["정적", "nrUE IDLE·PO 계산·gNB PCCH 송출 유무 → 있으면 DN에서 IDLE UE로 DL을 보내 AMF paging → 수신률", "NT-26"],
+  "IT-09": ["정적", "PEI-O·PEI DCI 코드 유무 → 없으면 gap", "IT-08"],
+  "IT-10": ["정적", "gNB C-DRX(drx-Config) 유무 → 있으면 onDuration 안에 Koffset 뒤 grant가 오는지 슬롯 단위로 (★ 핵심 리스크)", "NT-07 · IT-06"],
+  "IT-11": ["정적", "eDRX-Config·PTW·hyper-frame 계산 코드 유무 → 없으면 gap", "IT-08 · IT-10"],
+  "IT-12": ["새 회차", "UE 2 → 4 → 8대를 거의 동시에 기동(rfsim 동시 단말 수 한계 먼저) → RA 성공률·지연, 무너지는 지점", "RN-03 · ntn_rfsimorbit 훅"],
+  "IT-13": ["새 회차", "IT-12와 같은 회차에서 UE 수별 nr-softmodem 메모리(RSS)·CPU·context 수를 주기 기록 → 증가 추이", "IT-12"],
+  "OH-01": ["정적", "nrUE NAS·OAI 5GC AMF에 CP CIoT(Control Plane CIoT optimization, NAS 데이터 전달) 유무 → 없으면 gap (gNB 밖: UE·5GC 지원 선행)", "–"],
+  "OH-02": ["새 회차", "등록 → deregister 없이 UE 재기동 → 재등록 때 Authentication Request가 나오는지 NGAP pcap으로 (nrUE가 보안 컨텍스트를 보관하는지 먼저)", "OH-01"],
+  "OH-03": ["정적", "Registration Request의 MICO indication을 nrUE·AMF가 다루는지 → 없으면 gap", "OH-02"],
+  "OH-04": ["재분석", "NT n5(feeder 지연 단계)의 NAS 절차 시간을 T3510·T3517 등과 견줌 → 만료 여유 / T3512는 AMF 설정 확인", "OH-02"],
+  "OH-05": ["정적", "OAI 5GC에 NEF·NIDD가 있는지 → 없으면 gap", "OH-01"],
+  "OH-06": ["재분석", "기준 절차(RA→RRC→인증→PDU 세션→데이터)를 BL 기록으로 계층별(RRC·NAS·NGAP·GTP-U) 바이트·왕복 분해 → 기법별 절감은 각 TC 뒤 같은 표에 (★ 조기 착수)", "–"],
+  "OH-07": ["정적", "OAI PDCP ROHC·EHC 유무 → 없으면 gap (있어도 sparse 트래픽에서 역효과 가능: 순 이득 실측)", "IT 그룹"],
+  "OH-08": ["구현", "RRC Resume(IT-06) + 5GC UP CIoT가 함께 있어야 성립 → 둘 다 확인 뒤 INACTIVE UL에서 PDU 세션 재수립 여부", "IT-06 · OH-02"],
+  "AR-01": ["재분석", "지금 모든 회차가 F1·E1 없는 단일 nr-softmodem → gNB 로그의 계층 초기화·UE 서비스로 판정", "–"],
+  "AR-02": ["재분석", "NT n5의 feeder 지연 단계별로 HARQ RTT·RLC STATUS 왕복(L2)이 그대로인지 → 그대로면 on-board 종단 입증 (★)", "AR-01 · NT n5"],
+  "AR-03": ["새 회차", "service 지연(rfsim 궤도·고도)만 바꾼 회차와 feeder 지연(netem)만 바꾼 회차 → 계층별 영향 행렬", "AR-02"],
+  "AR-04": ["재분석", "NT n4(연결 하나로 패스 전체)의 SIB19·셀 파라미터 시계열이 일관한지 (핸드오버 없음, 한 패스 안)", "NT-04 · NT-11"],
+  "AR-05": ["새 회차", "rfsim 채널을 잠시 끊어(경로 손실 크게) 커버리지 공백 → gNB·UE context 정리, 재진입 뒤 재접속 (★ 재접속 방식이라 정상 상태)", "AR-04"],
+  "AR-06": ["재분석", "BL·NT의 NGAP pcap에서 InitialUEMessage·UplinkNASTransport의 User Location Information(NR CGI·TAI) → TAC·PLMN 매핑", "NT-28"],
+  "AR-07": ["새 회차", "접속·데이터·해제를 24 h 반복 + 주기적으로 메모리·FD·context 수 스냅샷 → 수렴하는지", "Phase 2~4"],
+  "AR-08": ["새 회차", "RN 구성 + 궤도 + feeder 지연(n5) + 반복: 위 결과를 묶어 E2E 성공률과 남은 gap 목록", "전 Phase"],
+};
+const planCell = id => { const P = CATPLAN[id]; if (!P) return "–"; const [k, how, pre] = P, lab = PLAN_K[k] || k;
+  return `<span class="pm ${lab.startsWith("!") ? "mk" : ""}">${esc(lab.replace(/^!/, ""))}</span> ${esc(how)}${pre && pre !== "–" ? `<br><span class="fl">선행: ${esc(pre)}</span>` : ""}`; };
+const CATSUB = {   // 위 큰 분류 상자의 한 줄 설명
+  IT: { "희소 UL": "간헐 소량 UL의 SR→grant 지연, 빈 grant, 긴 idle 뒤 첫 패킷 지연",
+        "Small Data": "INACTIVE에서 연결 수립 없이 소량 전송 (RA-SDT · CG-SDT)",
+        "상태 관리": "INACTIVE 유지·Resume, 세션 1회당 시그널링 비율",
+        "Paging/전력": "Paging·PEI, C-DRX와 Koffset 정합(★), eDRX",
+        "확장성": "UE 수를 늘려 가며 동시 RA와 gNB 자원 사용" },
+  OH: { "시그널링 오버헤드": "CP/UP CIoT, 보안 재사용, MICO, NAS 타이머, NIDD, 헤더 압축 + 계층별 오버헤드 분해(OH-06)" },
+  AR: { "On-board 구성": "단일 gNB 인스턴스, L2/L3가 위성에서 끝남을 입증(★)",
+        "링크 분리": "service·feeder 지연을 따로 바꿔 영향 계층 분리",
+        "이동성": "한 패스 안 셀 파라미터 갱신, 커버리지 단절과 재접속(★)",
+        "규제": "UE 위치(NR CGI·TAI)의 NGAP 전달",
+        "안정성": "24 h soak에서 메모리·FD·context 수렴",
+        "E2E": "궤도 + feeder 지연 하 RedCap UE 최종 수락" },
+};
+const CATINTRO = {
+  IT: "희소·소량 IoT 트래픽: 지연(SR~grant, 첫 패킷)과 상태 유지 비용, 전력 절감 기능(Paging·DRX·eDRX). 대부분 OAI 지원 여부부터 확인해야 하는 항목",
+  OH: "소량 전송 1회의 시그널링 비용을 줄이는 표준 수단(CIoT 최적화·보안 재사용·MICO·NIDD·헤더 압축). OH-06(계층별 오버헤드 분해)이 모든 개선 주장의 기준값",
+  AR: "regenerative(위성 탑재 gNB) 구조를 입증하는 항목: 단일 인스턴스, on-board 종단, 링크 분리, 단절 커버리지, 장시간 안정성, E2E",
+};
+const CATFIG = {
+  IT: {
+    "희소 UL": [{ type: "seq", title: "소량 상향 한 번: 무엇을 재나", lanes: ["IoT UE (응용)", "UE MAC", "gNB MAC", "DN"], msgs: [
+      { f: 0, t: 1, l: "긴 idle 뒤 첫 패킷 발생 (t0)", tc: ["IT-03"] },
+      { f: 1, t: 2, l: "SR (PUCCH)", tc: ["IT-01"], sub: "다음 SR 기회까지 대기" },
+      { f: 2, t: 1, l: "UL grant", tc: ["IT-01"], sub: "SR → grant 간격 / NTN: k2 + Koffset 뒤 PUSCH" },
+      { f: 1, t: 2, l: "BSR + 데이터 (PUSCH)" },
+      { f: 2, t: 2, l: "빈 grant (BSR 0·패딩만) 비율", tc: ["IT-01"] },
+      { f: 2, t: 3, l: "DN 도착 (t1): 첫 패킷 지연 = t1 − t0", tc: ["IT-03"] },
+      { f: 1, t: 1, l: "주기 소량 × 여러 UE: 정책 전/후 효율·지연", tc: ["IT-02"] }] }],
+    "Small Data": [{ type: "seq", title: "INACTIVE에서 연결 없이 소량 전송 (SDT)", lanes: ["IoT UE (INACTIVE)", "gNB", "5GC"], msgs: [
+      { f: 0, t: 1, l: "RA-SDT: Msg3에 RRCResumeRequest + 데이터", tc: ["IT-04"] },
+      { f: 0, t: 1, l: "CG-SDT: 미리 준 CG 자원에 데이터", tc: ["IT-05"], sub: "CG 자원 시점이 Koffset·TA 유효 시간과 맞는가 (LEO)" },
+      { f: 1, t: 2, l: "데이터 전달 (N3)" },
+      { f: 1, t: 0, l: "RRCRelease (INACTIVE 유지)", sub: "지원 안 되면 gap 기록 → 구현 범위 판정" }] }],
+    "상태 관리": [{ type: "seq", title: "한 번의 IoT 세션과 INACTIVE 재개", lanes: ["IoT UE", "gNB", "AMF·SMF"], msgs: [
+      { f: 0, t: 1, l: "RA · RRC Setup · 보안 · 재구성", tc: ["IT-07"] },
+      { f: 1, t: 2, l: "등록 · 인증 · PDU 세션", tc: ["IT-07"], sub: "세션당 메시지 수·바이트 ÷ 데이터 바이트" },
+      { f: 0, t: 1, l: "소량 데이터" },
+      { f: 1, t: 0, l: "RRCRelease + suspendConfig → INACTIVE", tc: ["IT-06"], sub: "유지 중 gNB 자원 점유(context·메모리)" },
+      { f: 0, t: 1, l: "RRCResumeRequest → RRCResume", tc: ["IT-06"] }] }],
+    "Paging/전력": [
+      { type: "slots", title: "C-DRX와 Koffset (★ IT-10): grant가 onDuration 안에 와야 함", n: 14, axis: "슬롯", base: 0,
+        rows: [{ l: "gNB DCI (grant)", cells: [{ s: 1, l: "DCI", k: "dl" }, { s: 6, l: "DCI", k: "x" }] },
+               { l: "UE C-DRX", cells: [0, 1, 2, 3, 10, 11, 12, 13].map(i => ({ s: i, l: "on", k: "ul" })) }],
+        spans: [{ a: 0, b: 3, l: "onDuration 안의 DCI → 수신", tc: ["IT-10"] }],
+        notes: [{ s: 6, l: "Koffset·RTT로 밀린 DCI → UE는 잠듦 → 손실", tc: ["IT-10"] }],
+        note: "합격: Koffset 적용 후에도 grant 손실 0건 (지원 여부부터: OAI gNB의 drx-Config)" },
+      { type: "slots", title: "Paging 쪽: PO·PEI·eDRX", n: 12, axis: "시간", base: 0,
+        rows: [{ l: "gNB paging", cells: [{ s: 3, l: "PO", k: "dl" }, { s: 9, l: "PO", k: "dl" }] },
+               { l: "gNB PEI", cells: [{ s: 2, l: "PEI", k: "dl" }, { s: 8, l: "PEI", k: "dl" }] },
+               { l: "UE eDRX", cells: [{ s: 9, l: "PTW", k: "ul" }] }],
+        spans: [{ a: 0, b: 11, l: "PO 계산·송출, 수신률 (LEO 커버리지 이동 중)", tc: ["IT-08"] }, { a: 1, b: 2, l: "PEI → PO 타이밍", tc: ["IT-09"] }, { a: 9, b: 9, l: "PTW 안 paging", tc: ["IT-11"] }] }],
+    "확장성": [{ type: "slots", title: "UE 수를 늘려 가며: RA 성공률·지연·자원 (무너지는 지점 찾기)", n: 4, axis: "단계", base: 1,
+      rows: [{ l: "동시 접속 UE", cells: [{ s: 0, l: "2대", k: "ul" }, { s: 1, l: "4대", k: "ul" }, { s: 2, l: "8대", k: "ul" }, { s: 3, l: "N대?", k: "x" }] },
+             { l: "gNB 측정", cells: [0, 1, 2, 3].map(i => ({ s: i, l: "RA·RSS·CPU", k: "dl" })) }],
+      spans: [{ a: 0, b: 3, l: "RA 성공률·지연 분포", tc: ["IT-12"] }, { a: 0, b: 3, l: "메모리·CPU·context 수가 UE 수에 선형 이내", tc: ["IT-13"] }],
+      note: "rfsim 동시 단말 수 한계를 먼저 확인 (NTN이면 ntn_rfsimorbit 훅 필요)" }],
+  },
+  OH: {
+    "시그널링 오버헤드": [
+      { type: "matrix", title: "기준값과 줄이는 방법: 무엇을 재나 (OH-06이 기준표)", cols: ["기준 절차에서 드는 것", "줄이는 방법", "재는 것"], rows: [
+        { l: "사용자평면 수립", tc: ["OH-01"], cells: ["DRB·PDU 세션 수립", "CP CIoT: NAS로 데이터 (DoNAS)", "DRB 없이 전달, 왕복·바이트 감소"] },
+        { l: "인증", tc: ["OH-02"], cells: ["5G-AKA (AUSF·UDM 왕복)", "NAS 보안 컨텍스트 재사용", "재등록 때 Authentication 0회"] },
+        { l: "페이징·이동성", tc: ["OH-03"], cells: ["페이징·이동성 시그널링", "MICO + follow-on request", "불필요 페이징 0건"] },
+        { l: "주기 등록·타이머", tc: ["OH-04"], cells: ["T3512 주기 등록, 위성 지연에 타이머 만료", "긴 주기·NTN 타이머 권장값", "만료 0건, 주기 등록 빈도"] },
+        { l: "IP 헤더", tc: ["OH-05", "OH-07"], cells: ["IP/UDP 헤더 그대로", "NIDD (NEF) · ROHC/EHC", "총 바이트·압축 순 이득 (+?)"] },
+        { l: "세션 재수립", tc: ["OH-08"], cells: ["매 전송마다 PDU 세션 재개", "UP CIoT (RRC Resume)", "재수립 없음, 재개 지연"] },
+        { l: "전체", tc: ["OH-06"], cells: ["RA→RRC→인증→PDU 세션→데이터", "위 기법 하나씩 적용", "계층별(RRC·NAS·NGAP·GTP-U) 바이트·왕복 분해표"] }] },
+      { type: "seq", title: "선행 관계", lanes: ["OH-01", "OH-02", "OH-03·04·05", "OH-06"], msgs: [
+        { f: 0, t: 1, l: "CP CIoT → 보안 재사용", tc: ["OH-01", "OH-02"] },
+        { f: 1, t: 2, l: "→ MICO · 타이머 · NIDD", tc: ["OH-03", "OH-04", "OH-05"] },
+        { f: 2, t: 3, l: "→ 계층별 분해표 완성", tc: ["OH-06"], sub: "기준 절차 분해는 지금 기록으로 먼저 가능" },
+        { f: 1, t: 1, l: "UP CIoT: IT-06(Resume) + OH-02", tc: ["OH-08"] }] }],
+  },
+  AR: {
+    "On-board 구성": [{ type: "ntn", title: "위성 gNB에서 L2/L3가 끝남을 입증 (★ AR-02)", caption: "", service: { l: "service link", tc: ["AR-02"] }, feeder: { l: "feeder 지연을 바꿔도", tc: ["AR-02"] }, hl: "feeder",
+      box: { title: "판정", tc: ["AR-01", "AR-02"], items: [{ l: "단일 nr-softmodem, F1·E1 없음", tc: ["AR-01"] }, { l: "feeder 지연 ↑ → L2 왕복 그대로", tc: ["AR-02"] }] } }],
+    "링크 분리": [{ type: "matrix", title: "지연을 하나씩 바꿨을 때 영향받는 계층 (합격: 대각선만)", cols: ["MAC·RLC 타이밍", "RRC", "NGAP·GTP-U"], rows: [
+      { l: "service link 지연만 ↑", tc: ["AR-03"], cells: ["!바뀜", "바뀜 (왕복 포함)", "그대로"] },
+      { l: "feeder link 지연만 ↑", tc: ["AR-03"], cells: ["그대로", "그대로", "!바뀜"] }] }],
+    "이동성": [{ type: "slots", title: "한 패스 안의 셀 파라미터 갱신과 커버리지 공백 (핸드오버 없음, 재접속 방식)", n: 12, axis: "시간", base: 0,
+      rows: [{ l: "위성 셀", cells: [0, 1, 2, 3, 4].map(i => ({ s: i, l: "패스1", k: "dl" })).concat([8, 9, 10, 11].map(i => ({ s: i, l: "패스2", k: "dl" }))) },
+             { l: "SIB19 갱신", cells: [0, 2, 4, 8, 10].map(i => ({ s: i, l: "↻", k: "dl" })) },
+             { l: "UE", cells: [0, 1, 2, 3, 4, 9, 10, 11].map(i => ({ s: i, l: "", k: "ul" })).concat([5, 6, 7].map(i => ({ s: i, l: "공백", k: "x" }))).concat([{ s: 8, l: "재접속", k: "ul" }]) }],
+      spans: [{ a: 0, b: 4, l: "셀 파라미터 갱신 일관, 중단 없음", tc: ["AR-04"] }, { a: 5, b: 8, l: "공백 중 context 정리, 재진입 복구", tc: ["AR-05"] }] }],
+    "규제": [{ type: "seq", title: "UE 위치가 NGAP로 전달되는가", lanes: ["UE", "위성 gNB", "AMF"], msgs: [
+      { f: 0, t: 1, l: "접속 (셀·TAC)" },
+      { f: 1, t: 2, l: "NGAP User Location Information (NR CGI · TAI)", tc: ["AR-06"], sub: "TAC·PLMN 매핑 일관, 미지원이면 gap" }] }],
+    "안정성": [{ type: "slots", title: "24 h soak: 반복하며 스냅샷", n: 12, axis: "시간 (2 h 간격)", base: 1,
+      rows: [{ l: "접속·데이터·해제", cells: Array.from({ length: 12 }, (_, i) => ({ s: i, l: "↻", k: "ul" })) },
+             { l: "스냅샷", cells: Array.from({ length: 12 }, (_, i) => ({ s: i, l: "RSS", k: "dl" })) }],
+      note: "메모리·FD·context 수가 수렴하는지 (단조 증가 없음)", tc: ["AR-07"] }],
+    "E2E": [{ type: "ntn", title: "최종: RedCap UE ↔ 위성 gNB ↔ 5GC 전체", caption: "", service: { l: "RedCap · 궤도", tc: ["AR-08"] }, feeder: { l: "feeder 지연", tc: ["AR-08"] }, hl: "service",
+      box: { title: "E2E 수락", tc: ["AR-08"], items: [{ l: "접속~데이터~해제 성공률" }, { l: "장시간 반복" }, { l: "남은 gap 목록 확정" }, { l: "오버헤드 정량치 포함" }] } }],
+  },
+};
+async function viewCatalog(I) {   // 스크립트 없는 그룹: 엑셀 항목을 소그룹별로
+  const m = $("#main"), cat = await loadCat(), its = (cat.items || []).filter(c => c.group === S.group);
+  if (S.tab !== "tests" || !S.st.groups[S.group].catalog_only) return;
+  const subs = [...new Set(its.map(c => c.sub || "-"))];
+  m.innerHTML = `<div class="card">${catHead(cat, I, its.length)}${CATINTRO[S.group] ? `<p class="sub" style="font-size:15px;color:var(--ink)">${esc(CATINTRO[S.group])}</p>` : ""}<p class="sub" style="font-size:15px;color:var(--ink2)">시험 스크립트가 아직 없는 그룹 — 그림과 표의 시험 방법은 엑셀의 절차·합격 기준으로 세운 안. 엑셀(${its[0] ? esc(its[0].sheet) : "TC_List·Study_List"})의 항목. 그림의 TC 칩과 표의 행은 서로 연결 (마우스를 올리면 같이 강조), 행을 누르면 절차·합격 기준</p>
+    <div class="tov">${subs.map((g, i) => `${(L => `<a href="javascript:void 0" data-jump="c-${i}" class="tovi" title="아래 ${esc(g)} 묶음으로 이동"><b>${esc(g)}</b><span>${L.length}개 · ${esc(L[0].id)}${L.length > 1 ? ` ~ ${esc(L[L.length - 1].id)}` : ""}</span>${(CATSUB[S.group] || {})[g] ? `<small>${esc(CATSUB[S.group][g])}</small>` : ""}</a>`)(its.filter(c => (c.sub || "-") === g))}`).join("")}</div></div>`
+    + subs.map((g, i) => { const L = its.filter(c => (c.sub || "-") === g);
+      const F = (CATFIG[S.group] || {})[g] || [];
+      return `<section class="card" id="c-${i}"><h2>${esc(g)} <span class="fl mono">${esc(L[0].id)} ~ ${esc(L[L.length - 1].id)}</span></h2>
+      ${F.length ? `<div class="tp-b"><div class="figs">${F.map(f => `<figure class="fig"><figcaption>${esc(f.title)}</figcaption>${FIG[f.type] ? FIG[f.type](f) : ""}</figure>`).join("")}</div>` : ""}
+      <div class="tw"><table class="t fixw tct"><colgroup><col style="width:8%"><col style="width:17%"><col style="width:12%"><col style="width:23%"><col style="width:40%"></colgroup>
+      <thead><tr><th>TC</th><th>항목</th><th>Layer</th><th>검증 목적</th><th>시험 방법 (안)</th></tr></thead><tbody>
+      ${L.map(c => `<tr class="cx" data-tc="${esc(c.id)}"><td class="m">${esc(c.id)}</td><td>${esc(c.item)}</td><td class="nw">${esc(c.layer)}</td><td class="wh">${esc(c.purpose)}</td><td class="pl">${planCell(c.id)}</td></tr>${catDetail(c, 5)}`).join("")}
+      </tbody></table></div>${F.length ? "</div>" : ""}</section>`; }).join("");
+  bindCat(m);
+  const hl = (tc, on) => m.querySelectorAll(`[data-tc="${CSS.escape(tc)}"]`).forEach(e => e.classList.toggle("on", on));   // 그림의 TC 칩 ↔ 표의 행
+  m.querySelectorAll("[data-tc]").forEach(e => { e.onmouseenter = () => hl(e.dataset.tc, true); e.onmouseleave = () => hl(e.dataset.tc, false);
+    if (e.tagName !== "TR") e.onclick = () => { const r = m.querySelector(`tr[data-tc="${CSS.escape(e.dataset.tc)}"]`); if (r) { r.scrollIntoView({ block: "center", behavior: "smooth" }); r.classList.add("on"); setTimeout(() => r.classList.remove("on"), 1500); } }; });
+  m.querySelectorAll("[data-jump]").forEach(a => a.onclick = e => { e.preventDefault(); const el = document.getElementById(a.dataset.jump); if (el) el.scrollIntoView({ block: "start", behavior: "smooth" }); });
+}
+async function viewTests(I) {
+  const m = $("#main");
+  if (I.catalog_only) return viewCatalog(I);
+  const cat = await loadCat(), CX = Object.fromEntries((cat.items || []).map(c => [c.id, c]));
+  if (S.tab !== "tests" || S.st.groups[S.group] !== I) return;
+  if (I.error || !I.tests) { m.innerHTML = `<div class="card"><p class="msg err">${esc(I.error || "스크립트에 시험 항목 정보 없음 (info --json에 tests가 들어간 새 스크립트 필요)")}</p></div>`; return; }
+  const T = I.tests, phOf = PHOF(I), all = T.topics.flatMap(t => t.tcs);
+  const phChip = ph => ph === "scan" ? `<span class="phc scan" title="실행 없이 OAI 소스 검색">정적 점검</span>` : `<button class="phc" data-ph="${esc(phOf[ph] || ph)}" title="회차 탭에서 구성 보기">${esc(ph)}</button>`;
+  m.innerHTML = `
+  <div class="card">${catHead(cat, I, all.length)}<p class="sub" style="font-size:15px;color:var(--ink2)">${esc(T.intro)}</p>
+    <div class="tov">${T.topics.map((t, i) => `<a href="javascript:void 0" data-jump="t-${i}" class="tovi" title="아래 ${esc(t.name)} 묶음으로 이동"><b>${esc(t.name)}</b><span>${t.tcs.length}개 · ${esc(t.tcs[0].tc)} ~ ${esc(t.tcs[t.tcs.length - 1].tc)}</span><small>${esc(t.sub)}</small></a>`).join("")}</div>
+    <p class="fl" style="margin:10px 0 0">그림의 TC 칩과 오른쪽 표의 행은 서로 연결 (마우스를 올리면 같이 강조). 행을 누르면 엑셀의 절차·합격 기준. 회차 칩 → 회차 탭의 실행 구성</p></div>`
+  + T.topics.map((t, i) => `
+  <section class="card tp" id="t-${i}">
+    <h2>${esc(t.name)} <span class="fl">${esc(t.tcs[0].tc)} ~ ${esc(t.tcs[t.tcs.length - 1].tc)}</span></h2><p class="sub">${esc(t.sub)}</p>
+    <div class="tp-b">
+      <div class="figs">${t.figs.map(f => `<figure class="fig"><figcaption>${esc(f.title)}</figcaption>${FIG[f.type] ? FIG[f.type](f) : ""}</figure>`).join("")}</div>
+      <div class="tw"><table class="t tct fixw"><colgroup><col style="width:11%"><col style="width:24%"><col style="width:39%"><col style="width:10%"><col style="width:16%"></colgroup><thead><tr><th>TC</th><th>항목</th><th>보는 것</th><th>회차</th><th>시험 결과 · 코드 액션</th></tr></thead><tbody>
+        ${t.tcs.map(c => { const x = CX[c.tc] || {}; return `<tr data-tc="${esc(c.tc)}" class="cx"><td class="m">${esc(c.tc)}</td><td>${esc(c.item)}</td><td class="wh">${esc(c.what)}</td><td>${phChip(c.ph)}</td>
+          <td class="xl">${esc([x.result, x.action].filter(v => v && v !== "None").join(" · ") || "-")}</td></tr>${x.id ? catDetail(x, 5) : ""}`; }).join("")}
+      </tbody></table></div>
+    </div>
+  </section>`).join("");
+  bindCat(m);
+  const hl = (tc, on) => m.querySelectorAll(`[data-tc="${CSS.escape(tc)}"]`).forEach(e => e.classList.toggle("on", on));
+  m.querySelectorAll("[data-tc]").forEach(e => { e.onmouseenter = () => hl(e.dataset.tc, true); e.onmouseleave = () => hl(e.dataset.tc, false);
+    if (e.tagName !== "TR") e.onclick = () => { const r = m.querySelector(`tr[data-tc="${CSS.escape(e.dataset.tc)}"]`); if (r) { r.scrollIntoView({ block: "center", behavior: "smooth" }); r.classList.add("on"); setTimeout(() => r.classList.remove("on"), 1500); } }; });
+  m.querySelectorAll("[data-jump]").forEach(a => a.onclick = e => { e.preventDefault(); const el = document.getElementById(a.dataset.jump); if (el) el.scrollIntoView({ block: "start", behavior: "smooth" }); });   // 큰 분류 상자 → 그 묶음 (탭 주소 #는 그대로)
+  m.querySelectorAll("[data-ph]").forEach(b => b.onclick = () => { show("phases"); const el = document.getElementById("ph-" + b.dataset.ph); if (el) el.scrollIntoView({ block: "start" }); });
+}
+/* 그림: 글자 폭 어림 (한글 1em, 그 밖 0.58em) */
+const tw = (s, px) => [...String(s || "")].reduce((a, c) => a + (/[ㄱ-힝]/.test(c) ? px : px * 0.58), 0);
+const chips = (tcs, x, y, cls = "") => { let s = "", cx = x; for (const tc of tcs || []) { const w = tw(tc, 12) + 12;
+  s += `<g class="tcchip ${cls}" data-tc="${esc(tc)}"><rect x="${cx}" y="${y - 13}" width="${w}" height="18" rx="9"/><text x="${cx + w / 2}" y="${y}" text-anchor="middle">${esc(tc)}</text></g>`; cx += w + 4; } return [s, cx - x]; };
+const svgOpen = (W, H, label) => `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">`;
+const FIG = {
+  seq(f) {   // 메시지 순서: 세로 생명선, 화살표 + 이름 + 부연 + TC
+    const W = 760, L = f.lanes.length, x0 = 110, x1 = W - 110, lx = i => L === 1 ? W / 2 : x0 + (x1 - x0) * i / (L - 1);
+    let y = 58, body = "";
+    for (const g of f.msgs) {
+      const xa = lx(g.f), xb = lx(g.t), cls = g.k === "x" ? "x" : "";
+      if (g.f === g.t) {   // 한 쪽의 동작
+        const w = tw(g.l, 14) + 24 + (g.tc ? tw(g.tc.join(""), 12) + g.tc.length * 16 : 0), left = xa + 12 + w > W - 6;
+        const bx = left ? xa - 12 - w : xa + 12;
+        body += `<rect x="${bx}" y="${y - 4}" width="${w}" height="28" rx="6" class="act ${cls}"/><text x="${bx + 12}" y="${y + 15}" class="ml ${cls}">${esc(g.l)}</text>`;
+        body += chips(g.tc, bx + 18 + tw(g.l, 14), y + 15)[0];
+        y += 42; continue;
+      }
+      const mid = (xa + xb) / 2, lw = tw(g.l, 14), cw = g.tc ? tw(g.tc.join(""), 12) + g.tc.length * 16 : 0;
+      const tx = mid - (lw + (cw ? cw + 8 : 0)) / 2;
+      body += `<text x="${tx}" y="${y}" class="ml">${esc(g.l)}</text>` + chips(g.tc, tx + lw + 8, y)[0];
+      const ay = y + 9, dir = xb > xa ? 1 : -1;
+      body += `<path d="M${xa} ${ay} L${xb - dir * 2} ${ay}" class="ar ${cls}"/><path d="M${xb} ${ay} l${-dir * 9} -5 l0 10 z" class="ah ${cls}"/>`;
+      if (g.sub) { body += `<text x="${mid}" y="${ay + 18}" class="ms" text-anchor="middle">${esc(g.sub)}</text>`; y += 18; }
+      y += 44;
+    }
+    const H = y - 6;
+    let s = svgOpen(W, H, f.title);
+    f.lanes.forEach((n, i) => { const w = tw(n, 15) + 28, x = lx(i);
+      s += `<line x1="${x}" y1="34" x2="${x}" y2="${H - 2}" class="life"/><rect x="${x - w / 2}" y="2" width="${w}" height="32" rx="7" class="lane"/><text x="${x}" y="23" text-anchor="middle" class="lh">${esc(n)}</text>`; });
+    return s + body + "</svg>";
+  },
+  bars(f) {
+    const W = 760, lw = 230, bw = W - lw - 90, mx = Math.max(...f.rows.map(r => r.v));
+    let y = 8, s = "";
+    for (const r of f.rows) { const w = Math.max(4, bw * r.v / mx);
+      s += `<text x="${lw - 10}" y="${y + 19}" text-anchor="end" class="ml">${esc(r.l)}</text><rect x="${lw}" y="${y + 3}" width="${w}" height="24" rx="4" class="bar ${r.k || ""}"/>`
+        + `<text x="${lw + w + 8}" y="${y + 20}" class="mv">${r.v} ${esc(f.unit || "")}</text>`; y += 36; }
+    if (f.note) { s += `<text x="${lw}" y="${y + 16}" class="ms">${esc(f.note)}</text>`; y += 24; if (f.tc) { s += chips(f.tc, lw, y + 12)[0]; y += 22; } }
+    return svgOpen(W, y + 6, f.title) + s + "</svg>";
+  },
+  matrix(f) {
+    return `<div class="tw"><table class="t mx"><thead><tr><th></th>${f.cols.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${f.rows.map(r =>
+      `<tr><th class="rl">${esc(r.l)}<div>${(r.tc || []).map(t => `<span class="tchip" data-tc="${esc(t)}">${esc(t)}</span>`).join("")}</div></th>${r.cells.map(c =>
+        `<td class="${String(c).startsWith("!") ? "mk" : ""}">${esc(String(c).replace(/^!/, ""))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  },
+  slots(f) {
+    const W = 760, lw = 150, n = f.n, cw = (W - lw - 10) / n, rh = 40, cx = i => lw + i * cw, AR = f.arrows || [];
+    const gap = AR.length ? AR.length * 26 + 10 : 0, ry = ri => 4 + ri * rh + (ri >= 1 ? gap : 0);   // 화살표 이름은 첫 행 아래 띠에
+    let s = "";
+    f.rows.forEach((r, ri) => { const y0 = ry(ri);
+      s += `<text x="${lw - 10}" y="${y0 + 25}" text-anchor="end" class="ml">${esc(r.l)}</text>`;
+      for (let i = 0; i < n; i++) s += `<rect x="${cx(i) + 1}" y="${y0 + 4}" width="${cw - 2}" height="${rh - 8}" class="cell"/>`;
+      for (const c of r.cells) s += `<rect x="${cx(c.s) + 1}" y="${y0 + 4}" width="${cw - 2}" height="${rh - 8}" rx="3" class="cf ${c.k || "dl"}"/><text x="${cx(c.s) + cw / 2}" y="${y0 + 25}" text-anchor="middle" class="cl ${c.k || "dl"}">${esc(c.l)}</text>`;
+    });
+    AR.forEach((a, i) => {
+      const ax = cx(a.a[1]) + cw / 2, ay = ry(a.a[0]) + rh - 4, bx = cx(a.b[1]) + cw / 2, by = ry(a.b[0]) + 4, ly = ry(0) + rh + 16 + i * 26;
+      s += `<path d="M${ax} ${ay} L${ax} ${ly - 4} L${bx} ${ly - 4} L${bx} ${by - 1}" class="ar"/><path d="M${bx} ${by} l-5 -9 l10 0 z" class="ah"/>`;
+      const lwid = tw(a.l, 13), lx = ax + 10;
+      s += `<rect x="${lx - 4}" y="${ly - 2}" width="${lwid + 8}" height="20" rx="4" class="lbg"/><text x="${lx}" y="${ly + 13}" class="mv">${esc(a.l)}</text>` + chips(a.tc, lx + lwid + 10, ly + 13)[0];
+    });
+    let y = ry(f.rows.length - 1) + rh;
+    for (let i = 0; i < n; i++) s += `<text x="${cx(i) + cw / 2}" y="${y + 14}" text-anchor="middle" class="ax">${i + (f.base || 0)}</text>`;
+    s += `<text x="${lw - 10}" y="${y + 14}" text-anchor="end" class="ax">${esc(f.axis || "슬롯")}</text>`;
+    y += 22;
+    for (const sp of f.spans || []) { const xa = cx(sp.a) + 2, xb = cx(sp.b + 1) - 2;
+      s += `<path d="M${xa} ${y} l0 6 L${xb} ${y + 6} l0 -6" class="br"/><text x="${xa}" y="${y + 24}" class="ms">${esc(sp.l)}</text>` + chips(sp.tc, xa + tw(sp.l, 13) + 8, y + 24)[0]; y += 34; }
+    for (const nt of f.notes || []) { const x = cx(nt.s) + cw / 2;
+      s += `<path d="M${x} ${y - 20} L${x} ${y}" class="br"/><text x="${x}" y="${y + 16}" text-anchor="middle" class="ms x">${esc(nt.l)}</text>` + chips(nt.tc, x + tw(nt.l, 13) / 2 + 8, y + 16)[0]; y += 28; }
+    if (f.note) { s += `<text x="${lw}" y="${y + 14}" class="ms">${esc(f.note)}</text>`; y += 20; if (f.tc) { s += chips(f.tc, lw, y + 12)[0]; y += 22; } }
+    return svgOpen(W, y + 6, f.title) + s + "</svg>";
+  },
+  ntn(f) {   // UE — 위성(gNB) — 지상국 — 5GC, 아래에 상자
+    const W = 760, P = { ue: [80, 190], sat: [330, 54], gw: [570, 190], cn: [700, 190] };
+    const hf = f.hl === "feeder", hs = f.hl === "service";
+    let s = "";
+    const link = (a, b, on, lab, tc, up) => { const [x1, y1] = P[a], [x2, y2] = P[b], mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+      s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="lnk ${on ? "on" : ""}"/>`;
+      const lw = tw(lab, 14), cwid = tc ? tw(tc.join(""), 12) + tc.length * 16 : 0, tx = up ? mx - lw - 22 : mx + 22;
+      s += `<text x="${up ? mx - 22 : tx}" y="${my}" class="ml ${on ? "acc" : ""}" ${up ? 'text-anchor="end"' : ""}>${esc(lab)}</text>`;
+      if (tc) s += chips(tc, up ? mx - 22 - lw : tx, my + 22)[0];
+    };
+    link("ue", "sat", hs, f.service.l, f.service.tc, true);
+    link("sat", "gw", hf, f.feeder.l, f.feeder.tc, false);
+    s += `<line x1="${P.gw[0]}" y1="${P.gw[1]}" x2="${P.cn[0]}" y2="${P.cn[1]}" class="lnk"/>`;
+    // 아이콘
+    const [ux, uy] = P.ue; s += `<rect x="${ux - 14}" y="${uy - 22}" width="28" height="44" rx="5" class="ico"/><circle cx="${ux}" cy="${uy + 15}" r="2.5" class="icf"/><text x="${ux}" y="${uy + 42}" text-anchor="middle" class="lh">UE</text>`;
+    const [sx, sy] = P.sat; s += `<rect x="${sx - 66}" y="${sy - 10}" width="40" height="20" class="pan"/><rect x="${sx + 26}" y="${sy - 10}" width="40" height="20" class="pan"/>`
+      + `<line x1="${sx - 26}" y1="${sy}" x2="${sx + 26}" y2="${sy}" class="lnk"/><rect x="${sx - 18}" y="${sy - 18}" width="36" height="36" rx="5" class="ico"/>`
+      + `<text x="${sx}" y="${sy + 5}" text-anchor="middle" class="ic">gNB</text><text x="${sx}" y="${sy - 30}" text-anchor="middle" class="lh">위성 (gNB 탑재, 재생형)</text>`;
+    if (f.input) s += `<path d="M${sx + 150} ${sy - 18} L${sx + 74} ${sy - 4}" class="ar"/><path d="M${sx + 70} ${sy - 3} l9 -7 l2 9 z" class="ah"/><text x="${sx + 156}" y="${sy - 14}" class="ms">${esc(f.input.l)}</text>`
+      + chips(f.input.tc, sx + 162 + tw(f.input.l, 13), sy - 14)[0];
+    const [gx, gy] = P.gw; s += `<path d="M${gx - 22} ${gy - 8} A 22 22 0 0 0 ${gx + 22} ${gy - 8} Z" class="ico"/><line x1="${gx}" y1="${gy + 4}" x2="${gx}" y2="${gy + 20}" class="lnk"/><text x="${gx}" y="${gy + 42}" text-anchor="middle" class="lh">지상국</text>`;
+    const [cx2, cy2] = P.cn; s += `<rect x="${cx2 - 30}" y="${cy2 - 20}" width="60" height="40" rx="6" class="ico"/><text x="${cx2}" y="${cy2 + 5}" text-anchor="middle" class="ic">5GC</text><text x="${cx2}" y="${cy2 + 42}" text-anchor="middle" class="ms">AMF·UPF</text>`;
+    const cap = f.caption ?? "rfsim 위성 채널 (SAT_LEO_REGEN, UE 북극 고정)";   // 시험 스크립트 그림은 rfsim 구성, 설계 항목(AR) 그림은 비움
+    if (cap) s += `<text x="${(P.ue[0] + P.gw[0]) / 2}" y="${P.ue[1] + 6}" text-anchor="middle" class="ms">${esc(cap)}</text>`;
+    let y = 250;
+    if (f.box) { const b = f.box, rows = Math.ceil(b.items.length / 2), bh = 44 + rows * 30;
+      s += `<rect x="20" y="${y}" width="${W - 40}" height="${bh}" rx="8" class="box"/><text x="36" y="${y + 26}" class="lh">${esc(b.title)}</text>` + chips(b.tc, 46 + tw(b.title, 15), y + 26)[0];
+      b.items.forEach((it, i) => { const x = 40 + (i % 2) * (W - 60) / 2, yy = y + 56 + Math.floor(i / 2) * 30;
+        s += `<circle cx="${x}" cy="${yy - 5}" r="3" class="icf"/><text x="${x + 10}" y="${yy}" class="ml">${esc(it.l)}</text>` + chips(it.tc, x + 18 + tw(it.l, 14), yy)[0]; });
+      y += bh;
+    }
+    return svgOpen(W, y + 6, f.title) + s + "</svg>";
+  },
+};
+
+/* ------------------------------------------------------------- 회차 */
+function viewPhases(I) {
+  const m = $("#main");
+  if (I.error) { m.innerHTML = `<div class="card"><p class="msg err">${esc(I.error)}</p></div>`; return; }
+  const def = new Set(I.default_phases || []);
+  m.innerHTML = `<p class="fl" style="margin:0 0 12px">${esc(I.script)} · 회차 ${I.phases.length}개 (기본 실행: ${esc([...def].join(" ") || "전부")}). 구성은 스크립트 info 기준 (설정 변경 시 함께 변경). 점선 상자 = run이 만드는 사본</p>`
+    + `<div class="phs">` + I.phases.map(p => `
+    <section class="ph${p.available ? "" : " off"}" id="ph-${esc(p.id)}">
+      <div class="ph-h"><span class="id">${esc(p.id)}</span><span class="t">${esc(p.title)}</span>
+        <span class="tcs">${p.tcs.map(t => `<span>${esc(t)}</span>`).join("")}</span>
+        ${p.available ? "" : `<span class="st warn">생략: ${esc(p.skip)}</span>`}${p.hook ? `<span class="st na">훅 ${esc(p.hook)}</span>` : ""}</div>
+      <div class="ph-b">
+        <div>${p.variants.map(v => `<div class="vt">${esc(v.id)} · ${esc(v.title)}${v.skip ? `<span class="skip">생략: ${esc(v.skip)}</span>` : ""}</div><div class="dg">${diagram(v)}</div>`).join("")}</div>
+        <div>${p.variants.map(v => `<div class="vt">${esc(v.id)} 순서</div><ol class="steps">${v.steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol>`).join("")}
+          <div class="vt">보는 것</div><ul class="looks">${p.looks.map(s => `<li>${esc(s)}</li>`).join("")}</ul></div>
+      </div>
+    </section>`).join("") + `</div>`;
+}
+/* 실행 카드: 회차 선택, 회차 수 등 설정, CN5G 자동 기동, 회차 사이 중간 분석 */
+function runForm(I, bad) {
+  const busy = S.st.job, noroot = !S.st.root, sel = I.phase_select !== false, def = new Set(I.default_phases || []);
+  const why = busy ? `다른 작업이 돌고 있음: ${esc(busy.title)} (${esc(busy.group)})` : noroot ? "실행은 sudo로 띄운 서버에서만" : bad ? "고칠 것이 남아 있음 — 그래도 실행 가능 (실패할 수 있음)" : "";
+  return `<p class="sub">sudo ${esc((I.script || "").split("/").pop())} run${sel ? " [회차…]" : ""} — 브라우저를 닫아도 계속 돌고, 다시 열면 이어 봄. 회차가 끝날 때마다(gNB·UE 정지 상태) 그 회차를 변환·판정해 두므로 진행 중에도 중간 결과 확인 가능. 회차별 구성은 회차 탭</p>
+    ${sel ? `<div class="row phbtn"><span class="fl">회차 고르기</span><button class="btn sm" data-ph="all">전체</button><button class="btn sm" data-ph="none">해제</button><button class="btn sm" data-ph="def">기본</button><span class="fl" id="ph-n"></span></div>
+      <div class="runf">${I.phases.map(p => `<label class="${p.available ? "" : "off"}" title="${esc(p.available ? p.title : "생략: " + p.skip)}"><input type="checkbox" name="ph" value="${esc(p.id)}" ${p.available && (phSaved(I) || def).has(p.id) ? "checked" : ""} ${p.available ? "" : "disabled"}><b class="mono">${esc(p.id)}</b> ${esc(p.title)}</label>`).join("")}</div>`
+      : `<p class="fl">회차: ${esc(I.phases.filter(p => p.available).map(p => p.id).join(" → "))} (스크립트가 순서대로 모두 돎)</p>`}
+    <div class="opts">${(I.run_opts || []).map(o => `<label for="ro-${esc(o.k)}" class="mono">${esc(o.k)}</label><input type="text" id="ro-${esc(o.k)}" data-k="${esc(o.k)}" value="${esc(o.v)}" data-v0="${esc(o.v)}"><span class="fl">${esc(o.l)}</span>`).join("")}
+      <span></span><label><input type="checkbox" id="ro-an" checked> 회차 사이 중간 분석 (PHASE_ANALYSIS)</label><span class="fl">회차마다 그때까지의 결과로 대시보드 갱신. 끄면 마지막에 한 번만 분석해 시간이 줄어듦</span>
+      <span></span><label><input type="checkbox" id="ro-cn"> 코어망이 없으면 올림 (CN5G_AUTO=1)</label><span class="fl">끄면 코어망이 준비되지 않았을 때 바로 멈춤</span></div>
+    <details><summary class="fl">추가 설정 (KEY=VALUE 한 줄에 하나, 이번 실행에만)</summary><textarea class="env" id="ro-env" placeholder="IPERF_TIME=30&#10;HOLD_SEC=5"></textarea></details>
+    <div class="row" style="margin-top:12px"><button class="btn big ${bad ? "warnb" : "pri"}" id="ro-go" ${busy || noroot || I.error ? "disabled" : ""}>▶ 시험 실행</button><span class="fl">${why}</span><span class="msg" id="ro-msg"></span></div>`;
+}
+/* 회차 선택 기억 (그룹별, 이 브라우저에만). 저장소를 못 쓰면 기본값 */
+const phKey = () => "test_web.phases." + S.group;
+function phSaved(I) {
+  try { const v = JSON.parse(localStorage.getItem(phKey()) || "null"); if (!Array.isArray(v)) return null;
+    const ok = new Set(I.phases.filter(p => p.available).map(p => p.id)), x = new Set(v.filter(id => ok.has(id))); return x.size ? x : null; } catch (e) { return null; }
+}
+function phSave() {
+  const v = [...document.querySelectorAll('input[name=ph]:checked')].map(x => x.value);
+  try { localStorage.setItem(phKey(), JSON.stringify(v)); } catch (e) { /* 저장 못 해도 동작에는 지장 없음 */ }
+  const all = document.querySelectorAll('input[name=ph]:not(:disabled)').length, n = $("#ph-n");
+  if (n) n.textContent = `${v.length}/${all}개: ${v.join(" ") || "없음"}`;
+}
+function bindRun(I) {
+  const boxes = () => [...document.querySelectorAll('input[name=ph]:not(:disabled)')], def = new Set(I.default_phases || []);
+  document.querySelectorAll("[data-ph]").forEach(b => b.onclick = () => {
+    boxes().forEach(x => { x.checked = b.dataset.ph === "all" ? true : b.dataset.ph === "none" ? false : def.has(x.value); }); phSave(); });
+  boxes().forEach(x => x.onchange = phSave);
+  if (boxes().length) phSave();
+  const go = $("#ro-go"); if (!go) return;
+  go.onclick = async () => {
+    const m = $("#ro-msg"); m.className = "msg"; m.textContent = "";
+    const phases = [...document.querySelectorAll('input[name=ph]:checked')].map(x => x.value);
+    if (I.phase_select !== false && !phases.length) { m.className = "msg err"; m.textContent = "회차를 하나 이상 고르세요"; return; }
+    const env = {};
+    document.querySelectorAll(".opts input[data-k]").forEach(x => { if (x.value !== x.dataset.v0) env[x.dataset.k] = x.value; });
+    env.PHASE_ANALYSIS = $("#ro-an").checked ? "1" : "0"; if ($("#ro-cn").checked) env.CN5G_AUTO = "1";
+    for (const l of $("#ro-env").value.split("\n").map(x => x.trim()).filter(x => x && !x.startsWith("#"))) {
+      const k = l.split("=")[0].trim(); if (!/^[A-Z][A-Z0-9_]+$/.test(k) || !l.includes("=")) { m.className = "msg err"; m.textContent = `설정 형식: ${l}`; return; }
+      env[k] = l.slice(l.indexOf("=") + 1).trim();
+    }
+    if (!confirm(`${S.group} 시험 실행\n회차: ${phases.join(" ") || "전부"}\n설정: ${Object.entries(env).map(([k, v]) => k + "=" + v).join(" ")}`)) return;
+    try { const r = await api("/api/jobs", { group: S.group, kind: "run", phases, env }); await load(); openDock(r.job.id, false); window.scrollTo({ top: 0 }); }
+    catch (e) { m.className = "msg err"; m.textContent = e.message; }
+  };
+}
+/* 준비 (3단계): OAI 소스 받기, 빌드, T-tracer, 도구 설치, 코어망, 시험용 훅 — 모두 작업(한 번에 하나, 브라우저를 닫아도 계속)으로 */
+async function prepLoad(I, refresh) {   // 금방 끝나는 부분(base)을 먼저 그리고, 훅 상태·git status·작업 폴더(full)가 오면 다시 그림
+  const g = S.group, seq = S.prepSeq = (S.prepSeq || 0) + 1, q = `/api/prep?group=${g}${refresh ? "&refresh=1" : ""}`;
+  let done = false;
+  const draw = P => { const el = $("#prep"); if (!el || S.tab !== "env" || S.group !== g || S.prepSeq !== seq) return;
+    const keep = {}; el.querySelectorAll("input[id]").forEach(x => { if (x.type === "radio" || x.type === "checkbox") keep[x.id] = x.checked; else if (x.value !== x.defaultValue) keep[x.id] = x.value; });   // 그 사이 입력한 값은 그대로
+    el.innerHTML = prepHtml(I, P); bindPrep(I, P);
+    for (const [k, v] of Object.entries(keep)) { const x = document.getElementById(k); if (x) typeof v === "boolean" ? (x.checked = v) : (x.value = v); }
+    lego(); };
+  api(`/api/prep?group=${g}&part=base`).then(P => { if (!done) draw(P); }).catch(() => {});
+  try { const P = await api(q); done = true; draw(P); }
+  catch (e) { done = true; const el = $("#prep"); if (el && S.group === g && S.prepSeq === seq) el.insertAdjacentHTML("afterbegin", `<div class="card"><p class="msg err">${esc(e.message)}</p></div>`); }
+}
+const okb = (ok, t, f) => ok ? `<span class="st ok">${t || "있음"}</span>` : `<span class="st no">${f || "없음"}</span>`;
+function prepHtml(I, P) {
+  const busy = S.st.job, noroot = !S.st.root, dis = busy || noroot ? "disabled" : "";
+  const why = busy ? `<span class="fl">다른 작업이 돌고 있음: ${esc(busy.title)}</span>` : noroot ? `<span class="fl">sudo로 띄운 서버에서만</span>` : "";
+  const o = P.oai, B = P.bins || {}, nb = Object.values(B).filter(Boolean).length;
+  const srcForm = (open) => `<details class="clone"${open ? " open" : ""}><summary class="fl">${open ? "받을 소스" : "다른 소스 받기"}</summary>
+      <div class="srcs">${P.sources.map((x, i) => `<label><input type="radio" name="src" value="${i}" ${i ? "" : "checked"}> <b>${esc(x.label)}</b><span class="mono fl">${esc(x.url)}${x.ref ? " · " + esc(x.ref) : ""}</span></label>`).join("")}
+        <label><input type="radio" name="src" value="x"> <b>직접 입력</b></label></div>
+      <div class="opts"><label class="mono">URL</label><input type="text" id="cl-url" value="${esc(P.sources[0].url)}"><span class="fl">https://… 또는 git@…</span>
+        <label class="mono">태그·브랜치</label><input type="text" id="cl-ref" value="${esc(P.sources[0].ref)}"><span class="fl">비우면 기본 브랜치</span>
+        <label class="mono">받을 곳</label><input type="text" id="cl-dest" value="${esc(o.src ? o.dir.replace(/\/$/, "") + "_new" : o.dir)}"><span class="fl">${o.src ? "지금 소스와 다른 빈 디렉터리" : "비어 있거나 없는 디렉터리 (받으면 곧 이 소스를 씀)"}</span></div>
+      ${o.src ? `<label class="fl"><input type="checkbox" id="cl-use"> 다 받은 뒤 이 소스로 바꾸기 — 모든 그룹(BL·RC·NT·RN)의 OAI 소스를 받은 경로로. 받기가 실패하면 지금 소스 그대로. 끄면 나중에 설정이나 작업 폴더 표에서 바꿈</label>` : ""}
+      <p class="fl">비공개 저장소(GitHub)면 이 PC 사용자(${esc(P.user)})의 git 인증(SSH 키·토큰)이 있어야 함</p>
+      <button class="btn pri" data-prep="clone" ${dis}>소스 받기</button> ${why}</details>`;
+  const dirty = o.dirty || [], W = [...(o.worktrees || []), ...(o.others || [])], bd = ((I.paths || {}).BUILD_DIR || "");
+  const real = p => (p || "").replace(/\/+$/, "");
+  const tagForm = !o.git ? "" : `<details class="clone"${S.tagOpen ? " open" : ""} id="tagbox"><summary class="fl">다른 태그로 시험 (태그 바꾸기 · 태그별 작업 폴더)</summary>
+      <datalist id="tag-list">${(o.tags || []).map(t => `<option value="${esc(t)}">`).join("")}</datalist>
+      <div class="opts"><label class="mono">태그·브랜치</label><input type="text" id="tg-ref" list="tag-list" placeholder="예: 2026.w37" value="${esc(S.tagRef || "")}"><span class="fl">목록은 받아 둔 태그 (없는 태그는 원격에서 fetch 후 찾음)</span>
+        <label class="mono">작업 폴더</label><input type="text" id="tg-dest" placeholder="${esc(real(o.dir).replace(/[^/]+$/, "") + "oai_<태그>")}"><span class="fl">새 작업 폴더로 만들 때만. 비우면 소스 옆 oai_&lt;태그&gt;</span></div>
+      <div class="row" style="margin-top:6px"><button class="btn" data-prep="checkout" ${dis || (dirty.length || P.partial ? "disabled" : "")} title="${dirty.length ? "고친 파일이 있으면 바꿀 수 없음 (훅 모두 빼기 뒤에)" : "이 폴더의 소스를 그 태그로 (전체 빌드 다시)"}">이 폴더를 그 태그로 바꾸기</button>
+        <button class="btn pri" data-prep="worktree" ${dis} title="저장소(.git)는 공유, 소스·빌드 결과는 폴더마다 따로 → 오갈 때 다시 빌드할 필요 없음">새 작업 폴더로 만들기</button>${why}</div>
+      ${dirty.length ? `<p class="fl"><span class="st warn">고친 파일 ${dirty.length}개</span> 이 폴더 태그 바꾸기는 훅을 모두 뺀 뒤에 (<span class="mono">${esc(dirty.slice(0, 4).join(", "))}${dirty.length > 4 ? " …" : ""}</span>)</p>` : ""}
+      <p class="fl">자주 오가면 작업 폴더 쪽이 빠름: 태그마다 한 번만 전체 빌드하고, 위 작업 폴더 목록에서 쓸 폴더만 바꾸면 됨. 훅도 폴더마다 따로 들어감</p></details>`;
+  const wtRows = P.partial ? `<p class="fl" style="margin-top:10px">작업 폴더 · 따로 받은 소스 · 고친 파일 확인 중…</p>` : W.length > 1 || (o.others || []).length ? `<div class="vt" style="margin-top:10px">OAI 소스 (작업 폴더 · 따로 받은 소스)</div><div class="tw"><table class="t"><thead><tr><th>폴더</th><th>버전</th><th>빌드</th><th></th></tr></thead><tbody>
+      ${W.map(w => { const cur = real(w.path) === real(o.dir);
+        return `<tr><td class="m" title="${esc(w.path)}">${esc(w.path.split("/").pop())}${w.main ? ' <span class="fl">(원본)</span>' : w.clone ? ' <span class="fl">(따로 받음)</span>' : ""}</td>
+          <td>${w.exists ? `<code>${esc(w.describe || w.head || "-")}</code>${w.dirty ? ` <span class="st warn" title="고친 파일 (훅 포함)">수정 ${w.dirty}</span>` : ""}` : '<span class="st no">폴더 없음</span>'}</td>
+          <td>${w.exists ? okb(w.built, "있음", "필요") : ""}</td>
+          <td class="nw">${cur ? '<span class="st info">사용 중</span>' : w.exists ? `<button class="btn sm" data-usewt="${esc(w.path)}" ${busy ? "disabled" : ""}>전환</button>` : ""}</td></tr>`; }).join("")}</tbody></table></div>` : "";
+  const swForm = `<div class="opts" style="margin-top:8px"><label class="mono">다른 경로</label><input type="text" id="sw-dir" placeholder="이미 받아 둔 OAI 소스 경로 (목록에 없을 때)"><button class="btn sm" id="sw-use" ${busy ? "disabled" : ""}>전환</button></div>`;
+  const bdWarn = o.src && bd && !real(bd).startsWith(real(o.dir) + "/") ? `<p class="msg err">빌드 디렉터리가 소스 밖에 고정됨: <span class="mono">${esc(bd)}</span> — 태그·작업 폴더를 바꿔도 같은 빌드를 씀 (env 파일의 BUILD_DIR 줄 지우기 권장)</p>` : "";
+  const cOAI = `<div class="card"><h2>OAI 소스</h2>
+    ${o.src ? `<dl class="kv"><dt>경로</dt><dd class="mono">${esc(o.dir)}</dd><dt>버전</dt><dd><code>${esc(o.describe || "-")}</code> ${esc((o.head || "").split(" ").slice(1).join(" "))}${dirty.length ? ` <span class="st warn">고친 파일 ${dirty.length}</span>` : ""}</dd><dt>원격</dt><dd class="mono">${esc(o.remote || "-")}</dd></dl>${bdWarn}${wtRows}${swForm}${tagForm}${srcForm(false)}`
+      : `<p class="msg err">${o.git ? `OAI 소스 아님 (cmake_targets 없음): <span class="mono">${esc(o.dir)}</span> <code>${esc(o.describe || "")}</code>` : `소스 없음: <span class="mono">${esc(o.dir)}</span>`}</p>${wtRows}${swForm}${tagForm}${srcForm(!o.git)}`}</div>`;
+  const built = P.cmake_cache && Object.keys(B).length > 0 && nb === Object.keys(B).length;   // 이미 빌드됨 → 부분 빌드가 기본
+  const cBuild = `<div class="card"><h2>빌드</h2>
+    <div class="tw"><table class="t"><tbody>${Object.entries(B).map(([b, ok]) => `<tr><td>${esc(b)}</td><td>${okb(ok, "있음", "없음 (빌드 필요)")}</td></tr>`).join("")}
+      <tr><td>T-tracer (record 등)</td><td>${okb(P.tracer, "있음", "없음 (T-tracer 빌드)")}</td></tr></tbody></table></div>
+    <div class="row" style="margin-top:10px"><label><input type="checkbox" id="b-deps" ${nb ? "" : "checked"}> 의존 패키지도 설치 (-I, 처음 빌드)</label><label><input type="checkbox" id="b-clean"> 깨끗이 (-c)</label>
+      <label title="${P.cmake_gen ? "지금 빌드 디렉터리: " + esc(P.cmake_gen) : ""}"><input type="checkbox" id="b-ninja" ${P.cmake_gen ? (P.cmake_gen === "Ninja" ? "checked" : "") : (P.ninja ? "checked" : "")}> ninja (--ninja)</label></div>
+    ${P.cmake_gen ? `<p class="fl">지금 빌드 디렉터리: ${esc(P.cmake_gen)} — 바꾸려면 깨끗이(-c)와 함께</p>` : ""}
+    <div class="row" style="margin-top:8px"><button class="btn ${built ? "" : "pri"}" data-prep="build" ${dis || (!o.src ? "disabled" : "")}>OAI 빌드</button>
+      <button class="btn ${built ? "pri" : ""}" data-prep="build" data-quick="1" ${dis || (!P.cmake_cache ? "disabled" : "")} title="${P.cmake_cache ? "바뀐 소스만 다시 컴파일" : "전체 빌드를 한 번 한 뒤에"}">부분 빌드</button>
+      <button class="btn" data-prep="tracer" ${dis || (!o.src ? "disabled" : "")}>T-tracer 빌드</button>${why}</div>
+    <p class="fl">OAI 빌드: ./build_oai --gNB --nrUE -w SIMU (수십 분).<br>부분 빌드: 바뀐 소스만 다시 컴파일해 nr-softmodem·nr-uesoftmodem만 새로 빌드 (훅을 넣거나 뺀 뒤, 수십 초~몇 분).<br><span style="display:inline-block;padding-left:1em">※ 부분 빌드는 빌드 디렉터리를 만든 도구(ninja·make)를 그대로 씀</span></p></div>`;
+  const TI = P.tool_info || {}, miss = Object.entries(P.tools).filter(([t, ok]) => !ok && TI[t] && TI[t][0] && P.apt_ok.includes(TI[t][0])).map(([t]) => TI[t][0]);
+  const cTools = `<div class="card"><h2>도구</h2>
+    <div class="tw"><table class="t"><thead><tr><th>도구</th><th>쓰는 곳</th><th>상태</th></tr></thead><tbody>
+    ${Object.entries(P.tools).map(([t, ok]) => { const [pkg, desc, need] = TI[t] || ["", "", false];
+      return `<tr><td class="m nw">${esc(t)}${need ? "" : ' <span class="fl">(선택)</span>'}</td><td class="fl">${esc(desc)}</td>
+        <td class="nw">${ok ? okb(true, "설치됨") : pkg && P.apt_ok.includes(pkg) ? `${okb(false)} <button class="btn sm pri" data-prep="apt" data-pkgs="${esc(pkg)}" ${dis}>설치</button>`
+          : `${okb(false)} <a class="fl" href="https://docs.docker.com/engine/install/ubuntu/" target="_blank" rel="noopener">설치 안내</a>`}</td></tr>`; }).join("")}</tbody></table></div>
+    ${miss.length > 1 ? `<div class="row" style="margin-top:10px"><button class="btn" data-prep="apt" data-pkgs="${esc(miss.join(" "))}" ${dis}>없는 것 모두 설치: ${esc(miss.join(", "))}</button>${why}</div>` : why ? `<div class="row" style="margin-top:6px">${why}</div>` : ""}
+    <p class="fl">설치: sudo apt-get install (인터넷 필요)</p></div>`;
+  const cn = P.cn5g || {}, ip = P.cn_ip || {}, role = P.cn_role || {}, up = P.cn_list.filter(c => /running/.test(cn[c] || "")).length, allUp = up === P.cn_list.length;
+  const cCN = `<div class="card"><h2>코어망 (CN5G)</h2>
+    <div class="tw"><table class="t"><thead><tr><th>컨테이너</th><th>역할</th><th>상태</th><th>IP</th></tr></thead><tbody>
+    ${P.cn_list.map(c => { const v = cn[c] || ""; const k = /unhealthy|exited|dead/.test(v) ? "no" : /running/.test(v) ? (/starting/.test(v) ? "warn" : "ok") : "na";
+      const lab = v ? v.replace("running", "실행").replace("unhealthy", "비정상").replace("healthy", "정상").replace("starting", "시작 중").replace("exited", "멈춤") : "없음";
+      return `<tr><td class="m nw">${esc(c)}</td><td class="fl">${esc(role[c] || "")}</td><td class="nw"><span class="st ${k}" title="${esc(v || "컨테이너 없음")}">${esc(lab)}</span></td><td class="m">${esc(ip[c] || "-")}</td></tr>`; }).join("")}</tbody></table></div>
+    <div class="row" style="margin-top:10px"><button class="btn ${allUp ? "" : "pri"}" data-prep="cn5g" data-act="up" ${dis} title="${allUp ? "이미 모두 실행 중 (다시 누르면 compose up -d, 바뀐 것만 다시)" : ""}">올리기</button>
+      <button class="btn ${up ? "pri" : ""}" data-prep="cn5g" data-act="down" ${dis || (!up ? "disabled" : "")}>내리기</button><button class="btn" data-prep="cn5g" data-act="status" ${dis}>상태</button>
+      <span class="fl">${allUp ? "모두 실행 중" : up ? `${up}/${P.cn_list.length} 실행 중` : P.tools.docker ? "올라가 있지 않음" : ""}</span>${why}</div>
+    ${P.tools.docker ? "" : `<p class="msg err">docker 없음: 코어망에 필요 (도구 표의 설치 안내)</p>`}
+    <p class="fl">compose: ${P.compose ? `<span class="mono">${esc(P.compose)}</span>` : `<b style="color:var(--fail)">없음</b> — <span class="mono">${esc(P.shared_cn5g)}/docker-compose.yaml</span>에 두거나 아래로 가져오기`}</p>
+    ${P.shared_exists ? "" : `<p class="fl"><button class="btn sm" data-prep="cn5g" data-act="init" ${dis}>공용 폴더로 가져오기</button> ~/oai-cn5g-fed/docker-compose의 compose와 참조 파일 → <span class="mono">${esc(P.shared_cn5g)}</span> (모든 그룹이 같이 씀)</p>`}
+    <p class="fl">찾는 순서: 스크립트 옆 cn5g/ → 공용 <span class="mono">${esc(P.shared_cn5g)}/</span> → ~/oai-cn5g-fed/docker-compose. 이미지는 처음 올릴 때 내려받음</p></div>`;
+  const hs = P.hooks || [];
+  const cls = v => /^(applied|ok)$/.test(v) ? "ok" : /^(none|nobin)$/.test(v) ? "na" : /^(needed|partial|foreign|stale)$/.test(v) ? "warn" : "no";
+  // 시험용 훅(시험 도구)과 수정 패치(upstream에 아직 없는 OAI 수정 후보)는 카드를 나눔: '훅 모두 넣기'가 수정 패치를 건드리지 않게
+  const FIX_TIP = "수정 패치: upstream에 아직 없는 OAI 수정 후보. 넣고 통과하면 이 버전에 아직 필요, 빼고도 통과하면 upstream 반영";
+  const hRow = (h, r, fix) => `<tr><td class="m">${esc(r.name)}${!fix && r.ver === "other" && r.src !== "applied" ? `<br><span class="st warn" title="${esc(r.base || "?")}에서 만든 훅: 지금 OAI 소스에 안 들어가면 [포팅]">${esc(r.base || "다른 버전")}용</span>` : ""}${!fix && h.need && S.group !== "BL" ? (h.need.includes(r.name) ? '<br><span class="st info">필요</span>' : '<br><span class="st na" title="이 시험에는 필요 없음">불필요</span>') : ""}</td>${fix ? `<td class="nw">${r.ver === "upstream" ? `<span class="st ok" title="이 버전부터 upstream에 반영된 수정 (패치 머리말 # upstream:)">upstream 반영</span><br><span class="fl">${esc(r.base)}~</span>` : esc(r.base || "-")}${r.ver === "other" ? '<br><span class="st warn" title="지금 OAI 소스와 다른 버전에서 만든 패치 → [포팅]">다른 버전</span>' : ""}</td>` : ""}
+        <td><span class="st ${cls(r.src)}">${esc(r.src || "-")}</span></td><td><span class="st ${cls(r.bin)}">${esc(r.bin || "-")}</span></td><td><span class="st ${cls(r.build)}">${esc(r.build || "-")}</span></td>
+        <td class="nw">${r.src === "applied" ? `<button class="btn sm" data-prep="hooks" data-act="revert" data-tool="${esc(h.group)}" data-names="${esc(r.name)}" ${dis}>빼기</button>`
+          : fix && r.ver === "upstream" ? '<span class="fl">불필요</span>' : fix && r.ver === "other" ? portBtn(h, r) : (fix && /^(foreign|unknown|partial)$/.test(r.src) ? "" : `<button class="btn sm${!fix && h.need && h.need.includes(r.name) && S.group !== "BL" ? " pri" : ""}" data-prep="hooks" data-act="apply" data-tool="${esc(h.group)}" data-names="${esc(r.name)}" ${dis}>넣기</button>${!fix && r.ver === "other" ? " " + portBtn(h, r, true) : ""}`)}</td></tr>`;   // 다른 버전용은 [맞추기] → 같은 버전이 되면 [넣기]
+  const hTable = (h, rows, fix) => `<div class="tw"><table class="t"><thead><tr><th>${fix ? "수정 패치" : "훅"}</th>${fix ? "<th>만든 버전</th>" : ""}<th>소스</th><th>실행 파일</th><th>빌드</th><th></th></tr></thead><tbody>${rows.map(r => hRow(h, r, fix)).join("")}</tbody></table></div>`;
+  // 수정 패치가 지금 OAI와 다른 버전에서 만들어졌으면 [맞추기] (port --write: 세 갈래 병합으로 지금 소스 기준 패치로 바꿔 씀)
+  const portBtn = (h, r, sub) => `<button class="btn sm${sub ? "" : " pri"}" data-prep="hooks" data-act="port" data-tool="${esc(h.group)}" data-names="${esc(r.name)}" ${dis} title="${esc(r.base || "?")}에서 만든 패치를 지금 OAI 소스 기준으로 다시 씀 (예전 것은 .port_backup/)">포팅</button>`;
+  const names = rows => rows.map(r => r.name).join(" ");
+  const needBuild = rows => rows.some(r => r.build === "needed") ? `<span class="st warn">다시 빌드 필요</span> <button class="btn sm pri" data-prep="build" data-quick="1" ${dis || (!P.cmake_cache ? "disabled" : "")}>부분 빌드</button>` : "";
+  const toolHead = h => `<span class="st ${HK_CLS[h.group] || "info"}">${esc(HK_LAB[h.group] || h.group)}</span> ${esc(h.name)} <span class="fl">→ common/oai_hooks.sh -g ${esc(h.name.replace(/_hooks\.sh$/, ""))}</span>`;
+  const autoBuild = P.cmake_cache ? `<label class="fl" style="display:block;margin-top:8px"><input type="checkbox" class="h-build" checked> 넣거나 뺀 뒤 바로 부분 빌드</label>` : `<p class="fl">전체 빌드를 한 번 하면 넣기·빼기 뒤 부분 빌드를 이어서 할 수 있음</p>`;
+  const HK = hs.map(h => ({ h, hooks: h.rows.filter(r => r.kind !== "fix"), fixes: h.rows.filter(r => r.kind === "fix") }));
+  const toPortH = HK.flatMap(({ h, hooks }) => hooks.filter(r => r.ver === "other" && r.src !== "applied").map(r => h.group + "/" + r.name));
+  const cHook = !HK.some(x => x.hooks.length || !x.h.rows.length) ? "" : `<div class="card"><h2>시험용 훅</h2>${S.group === "BL" ? `<p class="sub">베이스라인은 훅 없는 빌드가 기준 → 모두 빼고 다시 빌드</p>` : `<p class="sub">시험 도구: 판정에 필요한 로그·동작을 시험할 때만 더하는 임시 코드</p>`}
+    ${toPortH.length ? `<div class="row" style="margin:6px 0 4px"><button class="btn pri" data-prep="hooks" data-act="port" data-tool="*" data-names="${esc(toPortH.join(" "))}" ${dis} title="다른 OAI 버전에서 만든 훅을 지금 소스 기준으로 다시 씀 (처음 가는 버전은 병합, 가 본 버전은 보관본 사용). 패치 파일만 바뀜">현재 버전(${esc(o.describe || "?")})으로 모두 포팅</button> <span class="fl">${toPortH.length}개: ${esc(toPortH.map(x => x.split("/")[1]).join(", "))} — 다른 버전에서 만든 훅 (빠져 있는 것만)</span></div>` : ""}
+    ${HK.filter(x => x.hooks.length || !x.h.rows.length).map(({ h, hooks }) => `<div class="vt">${toolHead(h)}
+      ${S.group === "BL" ? "" : h.own ? ` <span class="st info">${h.group === S.group ? "이 시험" : h.need ? "이 시험에 필요: " + esc(h.need.join(", ")) : "이 시험에 필요"}</span>` : ` <span class="st na">다른 시험</span>${hooks.some(r => r.src && r.src !== "none") ? ' <span class="fl">— 들어 있음: 이 시험만 할 때는 빼 두면 그 수정 없이 돎 (빼기 뒤 다시 빌드)</span>' : ' <span class="fl">— 빠져 있음</span>'}`}</div>
+      ${hooks.length ? hTable(h, hooks, false) : `<p class="fl">${esc((h.err || []).join(" ") || "훅 패치 없음")}</p>`}
+      <div class="row" style="margin-top:8px">${hooks.length ? `<button class="btn${S.group !== "BL" && h.own && !h.need ? " pri" : ""}" data-prep="hooks" data-act="apply" data-tool="${esc(h.group)}" data-names="${esc(names(hooks))}" ${dis}>훅 모두 넣기</button><button class="btn${S.group === "BL" || (!h.own && !h.need) ? " pri" : ""}" data-prep="hooks" data-act="revert" data-tool="${esc(h.group)}" data-names="${esc(names(hooks))}" ${dis}>훅 모두 빼기</button>` : ""}
+        ${needBuild(hooks)}</div>`).join("")}
+    ${autoBuild}</div>`;
+  const toPort = HK.flatMap(({ h, fixes }) => fixes.filter(r => r.ver === "other" && r.src !== "applied").map(r => h.group + "/" + r.name));
+  const cFix = !HK.some(x => x.fixes.length) ? "" : `<div class="card"><h2>수정 패치</h2><p class="sub">OAI 수정 후보: 하나씩 넣고 빼며 판별 (빼고도 통과하면 수정 불필요)</p>
+    ${toPort.length ? `<div class="row" style="margin:6px 0 4px"><button class="btn pri" data-prep="hooks" data-act="port" data-tool="*" data-names="${esc(toPort.join(" "))}" ${dis} title="다른 OAI 버전에서 만든 수정 패치를 지금 소스 기준으로 다시 씀 (처음 가는 버전은 병합, 가 본 버전은 보관본 사용)">현재 버전(${esc(o.describe || "?")})으로 모두 포팅</button> <span class="fl">${toPort.length}개: ${esc(toPort.map(x => x.split("/")[1]).join(", "))}</span></div>` : ""}
+    ${HK.filter(x => x.fixes.length).map(({ h, fixes }) => { const ins = fixes.filter(r => r.src === "none" && r.ver !== "other" && r.ver !== "upstream"), outs = fixes.filter(r => r.src === "applied");
+      return `<div class="vt">${toolHead(h)}</div>${hTable(h, fixes, true)}
+      <div class="row" style="margin-top:8px"><button class="btn" data-prep="hooks" data-act="apply" data-tool="${esc(h.group)}" data-names="${esc(names(ins) || "none")}" ${dis || (ins.length ? "" : "disabled")} title="지금 버전용이고 빠져 있는 수정 패치를 모두 넣음">수정 패치 모두 넣기</button><button class="btn" data-prep="hooks" data-act="revert" data-tool="${esc(h.group)}" data-names="${esc(names(outs) || "none")}" ${dis || (outs.length ? "" : "disabled")}>수정 패치 모두 빼기</button>
+        ${needBuild(fixes)}</div>`; }).join("")}
+    ${autoBuild}</div>`;
+  const setupClosed = (() => { try { return localStorage.getItem("test_web.setupClosed") === "1"; } catch (e) { return false; } })();
+  const cSetup = `<div class="card wide"><details id="setup-d"${setupClosed ? "" : " open"}><summary><span class="chev" aria-hidden="true">▸</span><h2 style="display:inline">시험 구성 — 소프트웨어만으로 연결</h2> <span class="fl">UE ↔ rfsimulator ↔ gNB ↔ 코어망(Docker), 점은 지금 상태</span><span class="grow"></span><span class="btn sm sd-t"></span></summary>
+    <div id="setup-fig" class="setupfig"><p class="fl">그림 불러오는 중…</p></div></details></div>`;
+  // 남은 OAI 프로세스 (다른 시험이 정리하지 못하고 남긴 것): 새 시험의 UE가 threadCreate() assertion으로 죽거나 결과가 흔들림 → 정리 버튼
+  const ST = P.stale || [];
+  const ago = s => s == null ? "" : s > 86400 ? `${Math.floor(s / 86400)}일 전` : s > 3600 ? `${Math.floor(s / 3600)}시간 전` : `${Math.max(1, Math.floor(s / 60))}분 전`;
+  const cStale = ST.length ? `<div class="card big warnc"><h2>남은 OAI 프로세스 ${ST.length}개 <span class="st warn">정리 필요</span></h2>
+    <p class="fl">돌고 있는 시험이 없는데 nr-softmodem·nr-uesoftmodem이 남아 있음 (다른 시험이 정리하지 못하고 남긴 것). 그대로 두면 새 시험의 UE가 기동 중 threadCreate() assertion으로 죽거나 CPU를 나눠 써 결과가 흔들림. 시험 시작(run)도 이것이 있으면 멈춤</p>
+    <table class="t"><thead><tr><th>PID</th><th>실행 파일</th><th>설정 파일</th><th>시작</th></tr></thead><tbody>
+    ${ST.map(x => `<tr title="${esc(x.cmd)}"><td class="mono">${x.pid}</td><td class="mono">${esc(x.bin)}</td><td class="mono">${esc(x.conf || "-")}</td><td class="nw">${ago(x.age)}</td></tr>`).join("")}</tbody></table>
+    <div class="row" style="margin-top:8px"><button class="btn pri" data-prep="kill_stale" ${dis}>모두 정리</button><span class="fl">SIGINT로 끝내고, 3초 뒤에도 남으면 KILL</span>${why}</div></div>` : "";
+  const cWait = P.partial ? `<div class="card"><h2>시험용 훅 · 수정 패치</h2><p class="fl">상태 확인 중… (그룹마다 훅 도구로 소스·빌드 상태를 봄)</p></div>` : "";
+  return `${cStale}${cSetup}${cOAI}${cBuild}${cTools}${cCN}${cHook}${cFix}${cWait}`;   // #envg 격자 안 #prep(display:contents)에 들어감 → 아래 설정·작업 기록·입력 파일과 한 격자
+}
+/* 시험 구성 그림: art/setup.svg를 읽어 지금 상태(실행 파일·컨테이너·도구·IP)를 채움 */
+let SETUP_SVG = null;
+async function setupFig(P) {
+  const el = $("#setup-fig"); if (!el) return;
+  if (SETUP_SVG === null) { try { const r = await fetch("/art/setup.svg", { cache: "no-cache" }); SETUP_SVG = r.ok ? (await r.text()).replace(/<\?xml[^>]*>/, "") : ""; } catch (e) { SETUP_SVG = ""; } }
+  if (!SETUP_SVG) { el.innerHTML = `<p class="fl">art/setup.svg 없음</p>`; return; }
+  el.innerHTML = SETUP_SVG;
+  setupFit(); if (!el._ro) { el._ro = new ResizeObserver(() => setupFit()); el._ro.observe(el); }
+  const B = P.bins || {}, T = P.tools || {}, C = P.cn5g || {}, IP = P.cn_ip || {};
+  el.querySelectorAll("[data-ip]").forEach(t => { const v = IP[t.dataset.ip]; if (v) t.textContent = v; });
+  el.querySelectorAll("[data-st]").forEach(g => {
+    const [k, n] = g.dataset.st.split(":"); let v = null;
+    if (k === "bin") v = n in B ? !!B[n] : null;
+    else if (k === "cn") v = T.docker === false ? null : C[n] ? /running/.test(C[n]) && !/unhealthy|exited/.test(C[n]) : false;
+    else if (k === "tool") v = n === "record" ? (P.tracer == null ? null : !!P.tracer) : n in T ? !!T[n] : null;
+    g.classList.add(v === true ? "st-ok" : v === false ? "st-no" : "st-na");
+    const tip = document.createElementNS("http://www.w3.org/2000/svg", "title"); tip.textContent = `${n}: ${v === true ? (k === "cn" ? "실행 중" : "있음") : v === false ? (k === "cn" ? "실행 안 됨" : "없음") : "모름"}`; g.prepend(tip);
+  });
+}
+// 넓을수록: 글자는 덜 커지고(넓어진 비율의 55%만) 나머지 폭은 네 열(UE·rfsim·gNB·코어망) 사이를 벌림
+function setupFit() {
+  const el = $("#setup-fig"), svg = el && el.querySelector("svg#su-root"); if (!svg || !el.clientWidth) return;
+  const BW = 1240, BH = 470, r = el.clientWidth / BW, sc = r <= 1 ? r : Math.min(1.6, 1 + 0.55 * (r - 1));
+  const vw = r <= 1 ? BW : el.clientWidth / sc, E = vw - BW, d = [0.05, 0.35, 0.65, 0.95].map(k => k * E);
+  svg.setAttribute("viewBox", `0 0 ${vw.toFixed(1)} ${BH}`);
+  const g = id => svg.querySelector("#" + id), set = (id, a, v) => { const e = g(id); if (e) e.setAttribute(a, v); };
+  [0, 1, 2, 3].forEach(k => set("su-c" + k, "transform", `translate(${d[k].toFixed(1)} 0)`));
+  set("su-ur1", "d", `M${282 + d[0]} 170 H${318 + d[1]}`); set("su-ur2", "d", `M${282 + d[0]} 190 H${318 + d[1]}`);
+  set("su-rg1", "d", `M${554 + d[1]} 170 H${590 + d[2]}`); set("su-rg2", "d", `M${554 + d[1]} 190 H${590 + d[2]}`);
+  const a = 840 + d[2], b = 908 + d[3], m = (a + b) / 2;
+  set("su-n2", "d", `M${a} 140 C${m} 140 ${m} 212 ${b} 212`); set("su-n3", "d", `M${a} 230 C${m} 230 ${m} 266 ${b} 266`);
+  set("su-n2t", "x", a + 6); set("su-n3t", "x", a + 8);
+  set("su-data", "d", `M${155 + d[0]} 282 V350 H${1150 + d[3]} V288`); set("su-datat", "x", (155 + d[0] + 1150 + d[3]) / 2);
+  set("su-frame", "width", 1220 + E); set("su-obs", "width", 1180 + E);
+}
+function bindPrep(I, P) {
+  setupFig(P);
+  const sd = $("#setup-d"); if (sd) sd.ontoggle = () => { try { localStorage.setItem("test_web.setupClosed", sd.open ? "0" : "1"); } catch (e) {} if (sd.open) setupFit(); };   // 접은 상태는 이 브라우저가 기억
+  const el = $("#prep");
+  el.querySelectorAll('input[name=src]').forEach(r => r.onchange = () => { const x = P.sources[r.value]; if (x) { $("#cl-url").value = x.url; $("#cl-ref").value = x.ref; } else { $("#cl-url").value = ""; $("#cl-ref").value = ""; $("#cl-url").focus(); } });
+  const tb = $("#tagbox"); if (tb) tb.ontoggle = () => { S.tagOpen = tb.open; };
+  const useSrc = async d => {
+    const gs = Object.keys(S.st.groups).filter(g => S.st.groups[g] && !S.st.groups[g].catalog_only && !S.st.groups[g].error);
+    if (!confirm(`OAI 소스를 이 폴더로:\n${d}\n\n바뀌는 그룹: ${gs.join(", ")}\n(빌드가 없으면 빌드부터, 그 다음 check)`)) return;
+    const bad = [];
+    for (const g of gs) { try { await api("/api/config", { group: g, env: { OAI_DIR: d } }); } catch (e) { bad.push(g + ": " + e.message); } }
+    if (bad.length) alert(bad.join("\n"));
+    S.prepR = true; await load(true);
+  };
+  const sw = $("#sw-use"); if (sw) sw.onclick = () => { const d = $("#sw-dir").value.trim(); if (!d.startsWith("/")) { alert("절대 경로를 넣으세요"); $("#sw-dir").focus(); return; } useSrc(d); };
+  el.querySelectorAll("[data-usewt]").forEach(b => b.onclick = () => useSrc(b.dataset.usewt));
+  el.querySelectorAll("[data-prep]").forEach(b => b.onclick = async () => {
+    const k = b.dataset.prep, body = { group: S.group, kind: k };
+    if (k === "clone") Object.assign(body, { url: $("#cl-url").value.trim(), ref: $("#cl-ref").value.trim(), dest: $("#cl-dest").value.trim(), use: !!($("#cl-use") || {}).checked });
+    if (k === "build") Object.assign(body, b.dataset.quick ? { quick: true } : { deps: $("#b-deps").checked, clean: $("#b-clean").checked, ninja: $("#b-ninja").checked });
+    if (k === "checkout" || k === "worktree") { body.ref = $("#tg-ref").value.trim(); if (k === "worktree") body.dest = $("#tg-dest").value.trim();
+      if (!body.ref) { alert("태그·브랜치를 넣으세요"); $("#tg-ref").focus(); return; } S.tagRef = body.ref; }
+    if (k === "apt") body.pkgs = b.dataset.pkgs.split(" ");
+    if (k === "cn5g") body.act = b.dataset.act;
+    if (k === "hooks") Object.assign(body, { act: b.dataset.act, tool: b.dataset.tool, names: b.dataset.names.split(" "), build: b.dataset.act !== "port" && !!(b.closest(".card") && b.closest(".card").querySelector(".h-build") && b.closest(".card").querySelector(".h-build").checked) });   // 포팅은 패치 파일만 바꿈 (소스는 그대로라 빌드 없음)
+    const say = { checkout: `${P.oai.dir}\n지금 ${P.oai.describe} → ${body.ref}\n\n소스가 바뀌므로 다음에 전체 빌드가 필요 (수십 분)`,
+      worktree: `새 작업 폴더: ${body.dest || "(소스 옆 oai_" + (body.ref || "").replace(/[^\w.-]/g, "_") + ")"}\n태그: ${body.ref}\n\n저장소는 공유, 소스·빌드는 따로. 만든 뒤 "이 폴더 쓰기" → 전체 빌드`, clone: `소스 받기\n${body.url} ${body.ref}\n→ ${body.dest}`, build: body.quick ? "부분 빌드 (바뀐 소스만, nr-softmodem·nr-uesoftmodem)" : `OAI 빌드${body.deps ? " (의존 패키지 설치 포함)" : ""}${body.clean ? " (깨끗이)" : ""} — 수십 분`,
+      tracer: "T-tracer 빌드", apt: `설치: ${body.pkgs && body.pkgs.join(", ")}`, cn5g: { up: "코어망 올리기", down: "코어망 내리기 (돌고 있는 시험이 있으면 끊김)", status: "코어망 상태", init: "코어망 compose를 공용 폴더로 가져오기" }[body.act],
+      hooks: body.act === "port"
+        ? (fx => `${fx ? "수정 패치" : "훅"}를 현재 버전으로 포팅: ${(body.names || []).map(n => n.split("/").pop()).join(" ")}\n패치 파일만 바꿔 씀 (OAI 소스·실행 파일은 그대로). 시험에 쓰려면 이어서 [넣기] 또는 [${fx ? "수정 패치" : "훅"} 모두 넣기]`)((body.names || []).every(n => /^fix_/.test(n.split("/").pop())))
+        : `${(body.names || []).every(n => /^fix_/.test(n)) ? "수정 패치" : "시험용 훅"} ${body.act === "apply" ? "넣기" : "빼기"}: ${body.names && body.names.join(" ")}\n${body.build ? "이어서 부분 빌드" : "(다시 빌드해야 실행 파일에 반영)"}`,
+      kill_stale: `남은 OAI 프로세스 ${(P.stale || []).length}개 정리\n${(P.stale || []).map(x => x.pid + " " + x.bin + " " + (x.conf || "")).join("\n")}` }[k];
+    if (k !== "cn5g" || body.act !== "status") if (!confirm(say)) return;
+    try { const r = await api("/api/jobs", body); await load(); openDock(r.job.id, true); } catch (e) { alert(e.message); }
+  });
+}
+/* 실행 중 화면: 회차 단계 표시 + 지금 회차의 구성도·순서·보는 것 + 회차별 지표 (3초마다, 서버는 작은 파일만 읽음) */
+const LIVE = { t: null };
+async function livePoll(I, job) {
+  clearTimeout(LIVE.t);
+  const el = $("#live"); if (!el || S.tab !== "env") return;
+  let r; try { r = await api(`/api/jobs/${job.id}/progress`); } catch (e) { LIVE.t = setTimeout(() => livePoll(I, job), 4000); return; }
+  if (!$("#live")) return;
+  $("#live").innerHTML = liveHtml(I, job, r);
+  $("#live").querySelectorAll("[data-act]").forEach(b => b.onclick = () => {
+    const a = b.dataset.act; openDock(job.id, true);
+    if (a === "csv" && D.view !== "csv") { D.view = "csv"; dockView(); progressPoll(job); }
+    if (a === "log" && D.view !== "log") { D.view = "log"; dockView(); progressPoll(job); }
+    if (a === "stop") $("#dock-stop").click();
+  });
+  if ((r.job || {}).state === "running") LIVE.t = setTimeout(() => livePoll(I, job), 3000);
+}
+function liveHtml(I, job, r) {
+  const N = (job.env || {}).CYCLES, fixN = t => N ? String(t).replace(/\((\d+)회까지\)/, `(${N}회까지)`).replace(/~(\d+)회차/, `~${N}회차`) : t;   // 이번 실행에서 바꾼 회차 수
+  const P = r.progress || {}, phs = (P.phases || "").split(" ").filter(Boolean), done = new Set((P.done || "").split(" ").filter(Boolean));
+  const byId = Object.fromEntries((I.phases || []).map(p => [p.id, p]));
+  const cur = byId[P.phase] || (P.state === "post" ? null : byId[phs.find(p => !done.has(p))]);
+  const stl = { running: "실행 중", analyzing: "중간 분석 중 (변환·판정)", post: "후처리 (변환·판정·묶음)", done: "끝", failed: "실패", stopped: "중지됨" }[P.state] || "준비 중";
+  const el = Date.now() / 1000 - job.start;
+  const steps = phs.map((p, i) => { const ph = byId[p] || { title: "" }, st = done.has(p) ? "done" : p === P.phase ? (P.state === "analyzing" ? "ana" : "cur") : "wait";
+    return `<div class="stp ${st}"><div class="dot">${st === "done" ? "✓" : i + 1}</div><div class="sl"><b class="mono">${esc(p)}</b><span>${esc(N ? String(ph.title).replace(/\((\d+)회까지\)/, `(${N}회까지)`) : ph.title)}</span></div></div>`; }).join('<div class="bar"></div>');
+  const m = (P.note || "").match(/(\d+)\/(\d+)회차/);
+  const cyc = m ? `<div class="cyc"><div class="cyc-h"><b>${m[1]} / ${m[2]} 회차</b><span class="fl">${Math.round(m[1] / m[2] * 100)}%</span></div><div class="pbar"><i style="width:${m[1] / m[2] * 100}%"></i></div></div>` : "";
+  const C = (r.csv || []).find(c => c.name === "cycles.csv");
+  let met = "";
+  if (C && C.rows.length) {   // 회차별 접속 시간 막대 (BL) — 성공 초록, 실패 빨강
+    const ix = k => C.header.indexOf(k), ok = ix("attach_ok"), at = ix("attach_s"), rel = ix("release_ok");
+    const vals = C.rows.map(x => parseFloat(x[at])).filter(v => !isNaN(v)), mx = Math.max(1, ...vals);
+    const nok = C.rows.filter(x => x[ok] === "1").length, nrel = C.rows.filter(x => x[rel] === "1").length;
+    met = `<div class="met"><div class="kpis"><div class="kpi"><span>접속 성공</span><b class="${nok === C.rows.length ? "g" : "r"}">${nok} / ${C.total}</b></div>
+        <div class="kpi"><span>해제 확인</span><b class="${nrel === nok ? "g" : "r"}">${nrel} / ${nok}</b></div>
+        <div class="kpi"><span>접속 시간 (중앙값)</span><b>${vals.length ? vals.sort((a, b) => a - b)[vals.length >> 1].toFixed(2) + " s" : "-"}</b></div></div>
+      <div class="spark" title="회차별 UE 기동 → TUN 시간 (wall)">${C.rows.map(x => { const v = parseFloat(x[at]); return `<i class="${x[ok] === "1" ? "" : "f"}" style="height:${isNaN(v) ? 100 : Math.max(6, v / mx * 100)}%" title="${esc(x[0])}: ${isNaN(v) ? "실패" : v.toFixed(2) + " s"}"></i>`; }).join("")}</div></div>`;
+  } else if ((r.csv || []).length) {
+    met = `<div class="met"><div class="kpis">${r.csv.map(c => `<div class="kpi"><span>${esc(c.name)}</span><b>${c.total}행</b></div>`).join("")}</div></div>`;
+  }
+  const v = cur ? cur.variants : [];
+  return `<div class="row" style="justify-content:space-between"><h2>시험 실행 중 · ${esc(I.title)} <span class="fl mono">${esc(r.run || "")}</span></h2>
+      <span class="row"><span class="st ${P.state === "analyzing" || P.state === "post" ? "warn" : "info"} big">${esc(stl)}</span><span class="fl">${esc(dur(el))} 경과</span></span></div>
+    <div class="stepper">${steps || '<span class="fl">결과 디렉터리 준비 중</span>'}</div>
+    ${P.state === "analyzing" ? `<p class="anote">${esc(P.phase)} 회차가 끝나 gNB·UE가 멈춘 상태에서 기록을 변환·판정하는 중 — 다음 회차는 이 분석이 끝난 뒤 시작 (측정과 겹치지 않음)</p>` : ""}
+    ${P.state === "post" ? `<p class="anote">모든 회차 끝 — 남은 기록 변환, 관측 정리, 판정 중</p>` : ""}
+    ${cur ? `<div class="now"><div class="now-h"><span class="pc ${P.state === "analyzing" ? "ana" : "cur"}">${P.state === "analyzing" ? "분석 중" : "지금"}</span><b class="mono">${esc(cur.id)}</b> <b>${esc(fixN(cur.title))}</b> <span class="tcs">${cur.tcs.map(t => `<span>${esc(t)}</span>`).join("")}</span>${P.note ? `<span class="fl">· ${esc(P.note)}</span>` : ""}</div>
+      ${cyc}
+      <div class="now-b"><div>${v.map(x => `<div class="vt">${esc(x.id)} · ${esc(x.title)}</div><div class="dg">${diagram(JSON.parse(fixN(JSON.stringify(x))), r.net || {}, v.length === 1)}</div>`).join("")}
+          ${r.net ? `<p class="fl dgl"><span style="color:var(--pass)">●</span> 실행 중 <span style="color:var(--ink3)">●</span> 정상 종료·아직 안 뜸 <span style="color:var(--fail)">●</span> 비정상 종료 (assertion·segfault 등) · 주소·포트는 지금 돌고 있는 프로세스에서 읽음 (UE: netns 주소 → rfsim 서버 주소:포트, TUN = 코어망이 준 UE IP)${(r.net.iperf_srv || []).length ? " · iperf3 서버 :" + r.net.iperf_srv.join(", :") : ""}</p>` : ""}</div>
+        <div>${v.map(x => `<div class="vt">${esc(x.id)} 순서</div><ol class="steps">${x.steps.map(t => `<li>${esc(fixN(t))}</li>`).join("")}</ol>`).join("")}
+          <div class="vt">보는 것</div><ul class="looks">${cur.looks.map(t => `<li>${esc(t)}</li>`).join("")}</ul></div></div></div>` : ""}
+    ${met}
+    <div class="row" style="margin-top:12px"><button class="btn" data-act="log">로그</button><button class="btn" data-act="csv">진행 표 (CSV ${(r.csv || []).length})</button>
+      ${r.dash ? `<a class="btn pri" target="_blank" rel="noopener" href="/dashboard?data=${encodeURIComponent(`/api/runs/${job.group}/${r.run}/dash.json`)}&name=${encodeURIComponent(r.run)}">${done.size ? "중간 결과 대시보드" : "대시보드"}</a>` : `<span class="fl">중간 결과는 첫 회차가 끝나면</span>`}
+      <span class="grow"></span><button class="btn danger" data-act="stop">중지</button></div>`;
+}
+/* 구성도: 왼쪽 gNB, 오른쪽 UE들. 순차는 번호, 동시는 묶음 괄호, UE가 없으면 방송 */
+function diagram(v, net, only) {   // net: 실행 중일 때 서버가 준 gNB·UE 프로세스의 IP·포트 (없으면 계획 화면: 상태 점·주소 줄 없음)
+  //   only: 이 회차의 구성도가 하나뿐인지. 여럿(p2a·p2b처럼 차례로 띄우는 gNB)이면 conf·로그 이름으로 이 구성도의 것만 골라 씀
+  const live = !!net, W = 640, gW = 230, uW = 300, uX = W - uW - 4, uH = live ? 104 : 70, gap = 10, ues = v.ues || [];
+  const ordN = v.mode === "sequential" && ues.length > 1;   // 접속 순서 번호: 차례로 띄우는 UE가 둘 이상일 때만 (하나면 순서가 없음)
+  const base = c => String(c || "").split(/\s/)[0].split("/").pop();
+  const GA = live ? (net.gnb || []) : [], vconf = base((v.gnb || {}).conf);
+  // 돌고 있는 gNB 중 이 구성도의 conf로 뜬 것. 구성도가 하나뿐이면 conf 이름이 달라도(사본 등) 그 gNB
+  const G = live ? (GA.find(g => g.conf && g.conf === vconf) || (only ? GA[0] : null) || null) : null;
+  // 같은 회차에 구성도가 여럿이고 이 구성도의 gNB가 지금 안 돌면 UE도 이 구성도 것이 아님 (UE conf가 같아도)
+  const mine = only || !!G;
+  // 꺼진 것: 이번 회차 로그 끝으로 정상 종료(스크립트가 SIGINT로 끔)와 비정상 종료(assertion·segfault 등)를 가름.
+  //   구성도가 여럿이면 로그 이름에 이 구성도 id(p2a 등)가 든 것만
+  const exitOf = (kind, conf) => { const E = (net && net.exits || []).filter(x => x.kind === kind && (!conf || x.conf === conf) && (only || !v.id || String(x.log || "").includes(v.id))); return E.length ? E[E.length - 1] : null; };
+  const dot = (x, y, on, what, ex) => { const bad = !on && ex && ex.abnormal;
+    const c = on ? "var(--pass)" : bad ? "var(--fail)" : "var(--ink3)", st = on ? "실행 중" : bad ? `비정상 종료: ${ex.reason}` : ex ? "정상 종료" : "꺼짐 (아직 안 뜸)";
+    return `<circle cx="${x}" cy="${y}" r="5.5" fill="${c}" opacity="${on || bad ? 1 : .55}"><title>${esc(what)} ${esc(st)}${ex ? " (" + esc(ex.log) + ")" : ""}</title></circle>`; };
+  // 연결된 상태의 주소·포트: 초록 칩 (한 줄에 여러 개). 아직 없는 값은 회색 칩
+  const chips = (x, y, items) => { let cx = x, o = "";
+    for (const it of items) { const t = typeof it === "string" ? it : it.t, off = typeof it === "object" && it.off, w = t.length * 6.6 + 10;
+      o += `<rect x="${cx}" y="${y - 11}" width="${w}" height="15" rx="7.5" class="${off ? "chx" : "ch"}"/>` + `<text x="${cx + 5}" y="${y}" class="${off ? "cht chtx" : "cht"}">${esc(t)}</text>`; cx += w + 4; }
+    return o; };
+  const offTxt = (ex, who) => ex && ex.abnormal ? `비정상 종료: ${ex.reason}` : ex ? `정상 종료 (${who} 프로세스 없음)` : `꺼짐 (${who} 아직 안 뜸)`;
+  const wrapT = (s, n) => { const out = []; let l = ""; for (const w of String(s || "").split(" ")) { if ((l + " " + w).length > n && l) { out.push(l); l = w; } else l = l ? l + " " + w : w; } if (l) out.push(l); return out; };
+  const T = (x, y, s, cls, anc) => `<text x="${x}" y="${y}" class="${cls}"${anc ? ` text-anchor="${anc}"` : ""}>${esc(s)}</text>`;
+  const gn = wrapT(v.gnb.note, 30).slice(0, 4);
+  const gnet = !live ? [] : G ? [[`rfsim :${G.rfsim_port || 4043}`, ...(G.t_port ? [`T :${G.t_port}`] : [])], ...(G.ng ? [[`N2·N3 ${G.ng}`]] : []), ...(G.amf ? [[`AMF ${G.amf}`]] : [])] : [((t) => t.length > 34 ? t.slice(0, 33) + "…" : t)(offTxt(exitOf("gnb"), "gNB"))];
+  const gH = 52 + gn.length * 15 + gnet.length * (G ? 18 : 15);
+  const H = Math.max(gH + 8, ues.length ? ues.length * (uH + gap) : 90) + 6;
+  const cp = v.gnb.copy ? ' stroke-dasharray="5 4"' : "";
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(v.title)} 구성도"><style>
+    .bx{fill:var(--surface);stroke:var(--line);stroke-width:1.2} .bg{stroke:var(--ink)} .h{font:600 13px sans-serif;fill:var(--ink)}
+    .s{font:12px sans-serif;fill:var(--ink2)} .mm{font:11.5px var(--mono);fill:var(--ink)} .lk{stroke:var(--ink3);stroke-width:1.6;fill:none}
+    .n{font:600 11px sans-serif;fill:var(--surface)} .mm.bad{fill:var(--fail)} .ch{fill:var(--pass-bg);stroke:var(--pass);stroke-width:.8} .chx{fill:var(--sunk);stroke:var(--line);stroke-width:.8}
+    .cht{font:600 11px var(--mono);fill:var(--pass)} .chtx{fill:var(--ink3);font-weight:400} .ac{fill:var(--accent)} .uc{fill:var(--ue)} .nc{fill:var(--check)}</style>`;
+  s += `<rect x="2" y="2" width="${gW}" height="${gH}" rx="7" class="bx bg"${cp}/>` + T(12, 22, "gNB", "h") + T(12, 40, v.gnb.conf, "mm")
+    + gn.map((l, i) => T(12, 58 + i * 15, l, "s")).join("")
+    + gnet.map((l, i) => G ? chips(12, 60 + gn.length * 15 + i * 18, l) : T(12, 58 + (gn.length + i) * 15, l, (exitOf("gnb") || {}).abnormal ? "mm bad" : "mm")).join("") + (live ? dot(gW - 12, 16, !!G, "gNB", G ? null : exitOf("gnb")) : "");
+  if (!ues.length) {
+    const bx = uX, by = 6;
+    [12, 22, 32].forEach((r, i) => s += `<path d="M${gW + 10} ${30 - r} A ${r} ${r} 0 0 1 ${gW + 10} ${30 + r}" class="lk" opacity="${1 - i * .25}"/>`);
+    s += `<rect x="${bx}" y="${by}" width="${uW}" height="56" rx="7" class="bx"/>` + T(bx + 12, by + 24, "방송만 (UE 없음)", "h") + T(bx + 12, by + 42, v.mode === "broadcast" ? "SIB1·SI를 gNB 기록에서 디코딩" : "", "s");
+  }
+  ues.forEach((u, k) => {
+    const y = 2 + k * (uH + gap), cy = y + uH / 2, sx = gW + 2, sy = 26 + Math.min(k, 3) * 10;
+    s += `<path d="M${sx} ${sy} C ${(sx + uX) / 2} ${sy}, ${(sx + uX) / 2} ${cy}, ${uX} ${cy}" class="lk"/>`;
+    const col = /RedCap/.test(u.role) ? "uc" : /NTN/.test(u.role) ? "ac" : "nc";
+    const ucp = u.copy ? ' stroke-dasharray="5 4"' : "";
+    s += `<rect x="${uX}" y="${y}" width="${uW}" height="${uH}" rx="7" class="bx"${ucp}/><rect x="${uX}" y="${y}" width="4" height="${uH}" class="${col}"/>`
+      + T(uX + 12, y + 18, `${u.label} · ${u.role}`, "h") + T(uX + 12, y + 35, `${u.conf} + ${u.uecap}`, "mm")
+      + T(uX + 12, y + 51, u.note || "", "s") + T(uX + 12, y + 65, "옵션 " + ((o => o.length > 44 ? o.slice(0, 43) + "…" : o)(u.opts || "없음")), "s") + `<title>${esc(u.opts || "")}</title>`;
+    if (live) {   // 이 UE 상자의 conf로 돌고 있는 nr-uesoftmodem을 찾음 → 상태 점 + 주소 줄
+      const L = mine ? (net.ue || []).find(x => x.conf && x.conf === base(u.conf)) : null;
+      const ex = L ? null : exitOf("ue", base(u.conf));
+      const cut = t => t.length > 40 ? t.slice(0, 39) + "…" : t;
+      if (L) {   // 연결됨: netns 주소·rfsim 서버·TUN(UE IP)·iperf 포트를 초록 칩으로
+        const c1 = [...(L.ns ? [`${L.ns}${L.ns_ip ? " " + L.ns_ip : ""}`] : []), `→ ${L.rfsim}`], c2 = [L.tun ? `TUN ${L.tun}` : { t: "TUN 아직 없음", off: true }, ...(L.iperf ? [`iperf :${L.iperf.split(":").pop()}`] : [])];
+        s += chips(uX + 12, y + 80, c1) + chips(uX + 12, y + 97, c2) + `<title>${esc(c1.join(" ") + "\n" + c2.map(x => x.t || x).join(" · "))}</title>`;
+      } else s += T(uX + 12, y + 80, cut(offTxt(ex, "UE")), ex && ex.abnormal ? "mm bad" : "mm") + `<title>${esc(offTxt(ex, "UE"))}</title>`;
+      s += ''
+        + dot(uX + uW - (ordN ? 32 : 14), y + 14, !!L, u.label, ex);
+    }
+    if (ordN) s += `<circle cx="${uX + uW - 14}" cy="${y + 14}" r="8" fill="var(--ink3)"><title>접속 순서: ${k + 1}번째 (UE를 차례로 하나씩 띄움)</title></circle>` + T(uX + uW - 14, y + 18, String(k + 1), "n", "middle");
+  });
+  if (v.mode === "simultaneous" && ues.length > 1) { const x = uX - 10, y1 = 8, y2 = ues.length * (uH + gap) - gap - 4;
+    s += `<path d="M${x + 6} ${y1} L${x} ${y1} L${x} ${y2} L${x + 6} ${y2}" class="lk"/>` + T(x - 4, (y1 + y2) / 2 + 4, "동시", "s", "end"); }
+  return s + "</svg>";
+}
+
+/* ------------------------------------------------------------- 결과 */
+async function viewRuns(I) {
+  const m = $("#main"); m.innerHTML = `<div class="card"><p class="fl">불러오는 중…</p></div>`;
+  let R; try { R = await api("/api/runs?group=" + S.group); } catch (e) { R = { error: e.message, runs: [] }; }
+  if (S.tab !== "runs") return;
+  const ORDER = ["Pass", "Partial", "Fail", "Blocked", "N-A", "확인 필요", "미시험"];
+  const cls = r => "r-" + (r === "확인 필요" ? "확인" : r === "N-A" ? "NA" : r);
+  m.innerHTML = `<div class="card"><h2>결과 · ${esc(I.title || S.group)}</h2><p class="sub mono">${esc(R.out_root || "")}</p>
+    ${R.error ? `<p class="msg err">${esc(R.error)}</p>` : ""}
+    ${R.runs.length ? `<div class="tw"><table class="t"><thead><tr><th>실행</th><th>일시</th><th>회차</th><th>판정</th><th>OAI</th><th></th></tr></thead><tbody>
+    ${R.runs.map(r => `<tr><td class="m">${esc(r.name)} ${{ running: '<span class="st info">진행 중</span>', analyzing: '<span class="st info">중간 분석</span>', post: '<span class="st info">후처리</span>', stopped: '<span class="st warn">중지됨</span>', lost: '<span class="st warn">끝 표시 없음</span>', failed: '<span class="st no">실패</span>' }[r.state] || ""}</td><td class="m">${esc((r.date || "").replace("T", " ").slice(0, 16)) || esc(ago(r.mtime))}</td><td class="m">${esc(r.phases.join(" "))}</td>
+      <td><span class="cnt">${ORDER.filter(k => r.counts[k]).map(k => `<span class="${cls(k)}">${esc(k)} ${r.counts[k]}</span>`).join("") || '<span class="fl">판정 없음</span>'}</span></td>
+      <td class="fl" title="${esc(r.oai || r.oai_desc)}">${r.oai_tag ? `<code>${esc(r.oai_tag)}</code>` : esc((r.oai || "").split(" ")[0])}${+r.oai_dirty ? ` <span class="st warn" title="실행 때 고친 파일 수 (훅 포함)">수정 ${esc(r.oai_dirty)}</span>` : ""}</td>
+      <td class="row" style="flex-wrap:nowrap">${r.dash ? `<a class="btn sm pri" target="_blank" rel="noopener" href="/dashboard?data=${encodeURIComponent(`/api/runs/${S.group}/${r.name}/dash.json`)}&name=${encodeURIComponent(r.name)}">대시보드</a>` : ""}
+        ${r.summary ? `<button class="btn sm" data-sum="${esc(r.name)}">결과표</button>` : ""}
+        ${r.live ? "" : `<button class="btn sm danger" data-del="${esc(r.name)}" data-checks="${esc((r.checks || []).join(" "))}" ${S.st.root ? "" : "disabled title=\"sudo로 띄운 서버에서만\""}>지우기</button>`}</td></tr>`).join("")}
+    </tbody></table></div>` : `<p class="fl">실행 결과 없음</p>`}
+    <pre class="code" id="sum" hidden style="margin-top:12px"></pre></div>`;
+  m.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+    const n = b.dataset.del, ck = b.dataset.checks.split(" ").filter(Boolean);
+    if (!confirm(`이 시험 결과를 지웁니다 (되돌릴 수 없음)\n\n결과 디렉터리: ${R.out_root}/${n}/ (전체)\n` + (ck.length ? `이 실행 전에 한 check: ${ck.join(", ")}` : "이 실행 전에 한 check: 없음"))) return;
+    try { const r = await api(`/api/runs/${S.group}/${encodeURIComponent(n)}/delete`, {}); await load(true); show("runs"); }
+    catch (e) { alert(e.message); }
+  });
+  m.querySelectorAll("[data-sum]").forEach(b => b.onclick = async () => { const p = $("#sum"); p.hidden = false; p.textContent = "불러오는 중…";
+    const r = await fetch(`/api/runs/${S.group}/${encodeURIComponent(b.dataset.sum)}/summary`); p.textContent = await r.text(); p.scrollIntoView({ block: "nearest" }); });
+}
+
+/* ------------------------------------------------------------- 작업 창 (로그 이어 보기) */
+const D = { id: null, off: 0, timer: null, ansi: { b: 0, dm: 0, c: "" } };
+function ansiHtml(t) {   // check 출력의 SGR(굵게·흐리게·빨강·노랑·초록)만
+  let out = ""; const A = D.ansi;
+  for (const part of t.split(/(\x1b\[[0-9;]*m)/)) {
+    const m = part.match(/^\x1b\[([0-9;]*)m$/);
+    if (m) { for (const c of (m[1] || "0").split(";").map(Number)) {
+      if (c === 0) { A.b = 0; A.dm = 0; A.c = ""; } else if (c === 1) A.b = 1; else if (c === 2) A.dm = 1;
+      else if (c === 31) A.c = "cr"; else if (c === 33) A.c = "cy"; else if (c === 32) A.c = "cg"; else if (c === 39) A.c = ""; else if (c === 22) A.b = A.dm = 0; }
+      continue; }
+    if (!part) continue;
+    const k = [A.b ? "b" : "", A.dm ? "dm" : "", A.c].filter(Boolean).join(" ");
+    out += k ? `<span class="${k}">${esc(part)}</span>` : esc(part);
+  }
+  return out;
+}
+function openDock(id, expand) {
+  const d = $("#dock"); d.hidden = false; if (expand) d.classList.remove("min");
+  dockSize();
+  if (D.id !== id) { D.id = id; D.off = 0; D.ansi = { b: 0, dm: 0, c: "" }; $("#term").innerHTML = ""; $("#dock-p").hidden = true; D.view = "log"; dockView(); D.pt = 0; D.ptEnd = null; }
+  fillSel(); poll();
+}
+function fillSel() {
+  const all = S.st ? S.st.jobs : [];
+  $("#dock-sel").innerHTML = all.map(j => `<option value="${esc(j.id)}"${j.id === D.id ? " selected" : ""}>${esc(j.group)} · ${esc(j.title)} · ${esc(ago(j.start))}</option>`).join("");
+}
+$("#dock-sel").onchange = e => openDock(e.target.value, true);
+$("#dock-tog").onclick = () => { const d = $("#dock"); d.classList.toggle("min"); dockSize(); };
+function dockSize() { const d = $("#dock"); $("#dock-tog").textContent = d.classList.contains("min") ? "펼치기" : "접기";
+  document.body.style.setProperty("--dock", d.hidden ? "0px" : (d.offsetHeight + 8) + "px"); }
+$("#dock-stop").onclick = async () => {
+  const hard = $("#dock-stop").dataset.hard === "1";
+  if (!confirm(hard ? "강제 종료 (SIGKILL). 스크립트 정리 루틴 미실행 → 네임스페이스·프로세스 잔류 가능" : "중지 (SIGINT → 스크립트가 정리 후 종료)")) return;
+  try { await api(`/api/jobs/${D.id}/stop`, { hard }); $("#dock-stop").dataset.hard = "1"; $("#dock-stop").textContent = "강제 종료"; } catch (e) { alert(e.message); }
+};
+async function poll() {
+  clearTimeout(D.timer);
+  if (!D.id) return;
+  const my = D.seq = (D.seq || 0) + 1;   // 겹친 호출(작업 창 열기 + 타이머)이 같은 구간을 두 번 붙이지 않도록 마지막 호출만 반영
+  let r; try { r = await api(`/api/jobs/${D.id}/log?offset=${D.off}`); } catch (e) { if (my === D.seq) D.timer = setTimeout(poll, 3000); return; }
+  if (my !== D.seq) return;
+  const t = $("#term"), atEnd = t.scrollTop + t.clientHeight >= t.scrollHeight - 8;
+  if (r.data) { t.insertAdjacentHTML("beforeend", ansiHtml(r.data)); if (atEnd) t.scrollTop = t.scrollHeight; }
+  D.off = r.offset;
+  const j = r.job, el = (j.end || Date.now() / 1000) - j.start;
+  $("#dock-t").textContent = `${j.group} · ${j.title}`;
+  // 명령: 준비 작업은 bash -c 안의 긴 스크립트라 첫 실제 명령만 짧게 (눌러서 전체 보기)
+  const full = String(j.cmd || ""), shortCmd = (() => {
+    const m = full.match(/^bash -c (.*)$/s); if (!m) return full.length > 120 ? full.slice(0, 117) + "…" : full;
+    const parts = m[1].split(/;\s*/).map(x => x.trim()).filter(x => x && x !== "set -e" && !/^echo\b/.test(x));
+    const first = (parts[0] || full).replace(/^(?:[A-Z_]+=\S+\s+)+/, "");   // 앞의 OAI_DIR=… BUILD_DIR=… 생략
+    return (first.length > 100 ? first.slice(0, 97) + "…" : first) + (parts.length > 1 ? " …" : "");
+  })();
+  const open_ = $("#dock-s").dataset.full === j.id;
+  $("#dock-s").innerHTML = jobState(j) + ` <span>${esc(dur(el))}</span> <code class="cmdsh" title="${open_ ? "눌러서 줄이기" : "눌러서 전체 명령 보기"}" style="cursor:pointer">${esc(open_ ? full : shortCmd)}</code>`;
+  $("#dock-s").querySelector(".cmdsh").onclick = () => { $("#dock-s").dataset.full = open_ ? "" : j.id; poll(); };
+  const run = j.state === "running";
+  if (j.kind === "run" && (run ? Date.now() - (D.pt || 0) > 3000 : D.ptEnd !== j.id)) { D.pt = Date.now(); if (!run) D.ptEnd = j.id; progressPoll(j); }   // 끝나면 한 번 더 (마지막 상태)
+  $("#dock-stop").hidden = !run; if (!run) { $("#dock-stop").dataset.hard = ""; $("#dock-stop").textContent = "중지"; }
+  if (run || r.data.length >= 262144) D.timer = setTimeout(poll, r.data ? 300 : 1000);
+  else if (D.ended !== j.id && Date.now() / 1000 - (j.end || 0) < 30) { D.ended = j.id; load(true); }   // 방금 끝남 → 상태 새로 (빌드·설치·check 결과 반영. 아주 빨리 끝난 작업도)
+}
+/* run 작업의 진행 상황: progress.json(회차·상태), CSV 끝부분, 중간 대시보드 — 서버가 작은 파일만 읽음 (시험 성능 영향 없음) */
+D.view = "log";
+function dockView() { $("#term").hidden = D.view !== "log"; $("#dock-csv").hidden = D.view !== "csv"; }
+async function progressPoll(j) {
+  let r; try { r = await api(`/api/jobs/${j.id}/progress`); } catch (e) { return; }
+  if (D.id !== j.id) return;
+  const el = $("#dock-p"); el.hidden = false;
+  if (!r.run) { el.innerHTML = `<span class="fl">결과 디렉터리를 기다리는 중</span>`; return; }
+  const P = r.progress || {}, phs = (P.phases || "").split(" ").filter(Boolean), done = new Set((P.done || "").split(" ").filter(Boolean));
+  const stl = { running: "실행 중", analyzing: "중간 분석 중", post: "후처리 (변환·판정·묶음)", done: "끝", failed: "실패", stopped: "중지됨" }[P.state] || P.state || "";
+  el.innerHTML = `<b class="mono">${esc(r.run)}</b>` + phs.map(p => `<span class="pc ${done.has(p) ? "done" : p === P.phase ? (P.state === "analyzing" ? "ana" : "cur") : ""}">${done.has(p) ? "✓ " : ""}${esc(p)}</span>`).join("")
+    + `<span>${esc(stl)}${P.note ? " · " + esc(P.note) : ""}</span><span class="grow"></span>`
+    + (r.dash ? `<a class="btn sm pri" target="_blank" rel="noopener" href="/dashboard?data=${encodeURIComponent(`/api/runs/${j.group}/${r.run}/dash.json`)}&name=${encodeURIComponent(r.run)}">${P.state === "done" ? "대시보드" : "중간 결과 대시보드"}</a>` : "")
+    + `<button class="btn sm" id="dock-view">${D.view === "log" ? `진행 표 (CSV ${r.csv.length})` : "로그"}</button>`;
+  $("#dock-view").onclick = () => { D.view = D.view === "log" ? "csv" : "log"; dockView(); progressPoll(j); };
+  if (D.view === "csv") $("#dock-csv").innerHTML = r.csv.map(c => `<h4>${esc(c.name)} <span class="fl">${c.total}행${c.total > c.rows.length ? ` (마지막 ${c.rows.length}행)` : ""}</span></h4>
+    <div class="tw"><table class="t"><thead><tr>${c.header.map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${c.rows.map(x => `<tr>${x.map(v => `<td>${esc(v)}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="${c.header.length}" class="fl">아직 없음</td></tr>`}</tbody></table></div>`).join("") || `<p class="fl">CSV 없음</p>`;
+  dockSize();
+}
+function dockSync() {   // 처음 열 때: 돌고 있는 작업이 있으면 이어 봄
+  if (S.st.job) openDock(S.st.job.id, D.id === null ? false : undefined);
+  else if (D.id) fillSel();
+}
+setInterval(() => { if (!document.hidden && S.st) api("/api/jobs").then(r => { const was = S.st.job && S.st.job.id, now = r.job && r.job.id;
+  S.st.jobs = r.jobs; if (was !== now) { S.st.job = r.job; header(); if (now) openDock(now, false); if (S.tab === "env") show("env"); } }).catch(() => {}); }, 4000);
+load();
+</script>
+</body>
+</html>

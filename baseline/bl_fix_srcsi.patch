@@ -1,0 +1,20 @@
+# bl-hook
+# kind: fix
+# mark: BLFIX-DIAG
+# title: BL-09 SR·CSI가 겹칠 때 PUCCH format 2의 SR 처리, 사소한 개선 (2026.w37 이후 패치 불필요)
+# base: ceccfc8ffa4340d5bdc08a9fc84d2e6ab3f9472c (2026.w35)
+# bins: nr-softmodem
+# env: OAI 2026.w35에서 직접 수정한 것을 fix_tool.py extract로 옮김. 다른 버전에는 port로 맞춤
+--- a/openair2/LAYER2/NR_MAC_gNB/gNB_scheduler_uci.c
++++ b/openair2/LAYER2/NR_MAC_gNB/gNB_scheduler_uci.c
+@@ -1023,6 +1023,10 @@ void handle_nr_uci_pucch_2_3_4(module_id_t mod_id, int cell_id, frame_t frame, s
+ 
+   // TODO: handle SR
+   if (uci_234->pduBitmap & 0x1) {
++    if (uci_234->sr.sr_payload[0] & 0x1) {  // BLFIX-DIAG
++      sched_ctrl->SR = true;  // BLFIX-DIAG
++      LOG_D(NR_MAC, "SR UE %04x on PUCCH format %d\n", uci_234->rnti, uci_234->pucch_format + 2);  // BLFIX-DIAG
++    }  // BLFIX-DIAG
+     free(uci_234->sr.sr_payload);
+   }
+ 

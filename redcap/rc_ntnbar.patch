@@ -1,0 +1,20 @@
+# rc-hook — rc_hooks.sh가 읽는 머리말 (git apply는 무시). 더하는 줄은 모두 표지 REDCAP-DIAG
+# title: RC-01_1 cellBarredNTN — ntn-Config가 있는 셀만 SIB1에 cellBarredNTN 넣음 (gNB)
+# base: ceccfc8ffa4340d5bdc08a9fc84d2e6ab3f9472c (2026.w35)
+# bins: nr-softmodem
+# binstr: REDCAP-DIAG cellBarredNTN only if ntn-Config
+# env: 환경 변수 없음. 넣고 빌드하면 항상 동작: NTN 밴드라도 servingCellConfigCommon에 ntn-Config가 없으면 cellBarredNTN-r17을 싣지 않음
+# env: 없으면 OAI 원래 동작: NTN 밴드(n256 등)면 ntn-Config가 없어도 cellBarredNTN-r17 = notBarred
+# env: RC 단독 시험(NTN 설정 없는 n256 셀)용. NT·RN처럼 ntn-Config가 있는 셀에서는 넣어도 결과가 같음
+--- a/openair2/LAYER2/NR_MAC_gNB/nr_radio_config.c
++++ b/openair2/LAYER2/NR_MAC_gNB/nr_radio_config.c
+@@ -3081,7 +3081,8 @@ NR_BCCH_DL_SCH_Message_t *get_SIB1_NR(const NR_ServingCellConfigCommon_t *scc,
+       *sib1_1700->intraFreqReselectionRedCap_r17 = redcap_config->intraFreqReselectionRedCap_r17;
+     }
+ 
+-    if (is_ntn_band(band)) {
++    if (is_ntn_band(band) && scc->ext2 && scc->ext2->ntn_Config_r17) {  // REDCAP-DIAG RC-01_1: NTN 설정이 있는 셀만
++      static const char rc_ntnbar_tag[] __attribute__((used)) = "REDCAP-DIAG cellBarredNTN only if ntn-Config";  // REDCAP-DIAG 실행 파일 확인용
+       // If cell provides NTN access, set cellBarredNTN to notBarred.
+       asn1cCallocOne(sib1_1700->cellBarredNTN_r17, NR_SIB1_v1700_IEs__cellBarredNTN_r17_notBarred);
+     }

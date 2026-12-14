@@ -1,0 +1,60 @@
+# ntn-hook — ntn_hooks.sh가 읽는 머리말 (git apply는 무시). 더하는 줄은 모두 표지 NTN-DIAG
+# title: n8 (NT-21) PDCP 순서 맞춤·COUNT 롤오버 — RLC·PDCP (gNB·UE 공통 코드)
+# bins: nr-softmodem nr-uesoftmodem
+# env: OAI_TEST_RLC_RX_DROP=N[:MIN]     RLC AM이 받은 데이터 PDU(MIN 바이트 이상, 기본 1000)를 N번째마다 버림. STATUS는 그대로
+# base: 1143f7500e5e5a9cd258148f8429230cc2759554 (2026.w37)
+# ported-from: ceccfc8ffa4340d5bdc08a9fc84d2e6ab3f9472c (2026.w35)
+# env:                                  UE에 걸면 하향, gNB에 걸면 상향 손실 → RLC 재전송과 PDCP t-Reordering이 실제로 돎
+# env: OAI_TEST_PDCP_COUNT_START=C      DRB의 TX_NEXT·RX_NEXT·RX_DELIV를 C에서 시작 (UE·gNB에 같은 값) → COUNT 2^32 도달 시 키 갱신 시험
+# env: (덩어리 줄 번호는 위치 힌트. 문맥이 앵커 줄뿐이라 ntn_hooks.sh가 정확히 1번 있는지 확인한 뒤 넣음)
+--- a/openair2/LAYER2/nr_rlc/nr_rlc_entity_am.c
++++ b/openair2/LAYER2/nr_rlc/nr_rlc_entity_am.c
+@@ -763,6 +763,28 @@ void nr_rlc_entity_am_recv_pdu(nr_rlc_entity_t *_entity,
+   nr_rlc_pdu_decoder_init(&decoder, buffer, size);
+   dc = nr_rlc_pdu_decoder_get_bits(&decoder, 1); R(decoder);
+ 
++  // NTN-DIAG NT-21 hook OAI_TEST_RLC_RX_DROP=N[:MIN]: drop every N-th received AM data PDU of MIN bytes or more (default 1000)
++  {  // NTN-DIAG
++    static int drop_n = -1, drop_min = 1000;  // NTN-DIAG
++    static unsigned long drop_seen = 0, drop_cnt = 0;  // NTN-DIAG
++    if (drop_n < 0) {  // NTN-DIAG
++      const char *e = getenv("OAI_TEST_RLC_RX_DROP");  // NTN-DIAG
++      char *q = NULL;  // NTN-DIAG
++      drop_n = 0;  // NTN-DIAG
++      if (e && *e) {  // NTN-DIAG
++        drop_n = (int)strtol(e, &q, 10);  // NTN-DIAG
++        if (q && *q == ':') drop_min = (int)strtol(q + 1, NULL, 10);  // NTN-DIAG
++        if (drop_n < 0) drop_n = 0;  // NTN-DIAG
++      }  // NTN-DIAG
++      if (drop_n > 0)  // NTN-DIAG
++        LOG_W(RLC, "OAI_TEST_RLC_RX_DROP: drop every %d-th AM data PDU >= %d bytes\n", drop_n, drop_min);  // NTN-DIAG
++    }  // NTN-DIAG
++    if (drop_n > 0 && dc != 0 && size >= drop_min && ++drop_seen % (unsigned long)drop_n == 0) {  // NTN-DIAG: data PDU only, STATUS untouched
++      drop_cnt++;  // NTN-DIAG
++      LOG_W(RLC, "OAI_TEST_RLC_RX_DROP: dropped AM data PDU (%d bytes, total %lu)\n", size, drop_cnt);  // NTN-DIAG
++      return;  // NTN-DIAG
++    }  // NTN-DIAG
++  }  // NTN-DIAG
+   if (dc == 0) {
+     LOG_D(RLC, "RLC received control PDU\n");
+     return process_control_pdu(entity, buffer, size);
+--- a/openair2/LAYER2/nr_pdcp/nr_pdcp_entity.c
++++ b/openair2/LAYER2/nr_pdcp/nr_pdcp_entity.c
+@@ -748,6 +748,17 @@ nr_pdcp_entity_t *new_nr_pdcp_entity(
+   ret->sn_max        = (1 << sn_size) - 1;
+   ret->window_size   = 1 << (sn_size - 1);
+ 
++  // NTN-DIAG NT-21 hook OAI_TEST_PDCP_COUNT_START=C: DRB TX_NEXT, RX_NEXT, RX_DELIV start at C (COUNT rollover test)
++  if (type != NR_PDCP_SRB) {  // NTN-DIAG
++    const char *e = getenv("OAI_TEST_PDCP_COUNT_START");  // NTN-DIAG
++    if (e && *e) {  // NTN-DIAG
++      uint32_t c0 = (uint32_t)strtoul(e, NULL, 0);  // NTN-DIAG
++      ret->tx_next = c0;  // NTN-DIAG
++      ret->rx_next = c0;  // NTN-DIAG
++      ret->rx_deliv = c0;  // NTN-DIAG
++      LOG_W(PDCP, "OAI_TEST_PDCP_COUNT_START: DRB %d (%s) COUNT starts at %u\n", rb_id, is_gnb ? "gNB" : "UE", c0);  // NTN-DIAG
++    }  // NTN-DIAG
++  }  // NTN-DIAG
+   ret->is_gnb = is_gnb;
+ 
+   nr_pdcp_entity_set_security(ret, security_parameters);

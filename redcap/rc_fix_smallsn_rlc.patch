@@ -1,0 +1,27 @@
+# rc-hook
+# kind: fix
+# mark: RCFIX-DIAG
+# title: RC-11 RedCap small RLC SN (12비트)
+# base: 1143f7500e5e5a9cd258148f8429230cc2759554 (2026.w37)
+# ported-from: ceccfc8ffa4340d5bdc08a9fc84d2e6ab3f9472c (2026.w35)
+# bins: nr-softmodem
+# env: OAI 2026.w35에서 직접 수정한 것을 fix_tool.py extract로 옮김. 다른 버전에는 port로 맞춤
+--- a/openair2/LAYER2/NR_MAC_gNB/mac_rrc_dl_handler.c
++++ b/openair2/LAYER2/NR_MAC_gNB/mac_rrc_dl_handler.c
+@@ -313,12 +313,13 @@ int handle_ue_context_drbs_setup(NR_UE_info_t *UE,
+     AssertFatal(drb->qos_choice == F1AP_QOS_CHOICE_NR, "only NR QoS supported\n");
+     f1ap_drb_setup_t *resp_drb = &(*resp_drbs)[i];
+     NR_RLC_BearerConfig_t *rlc_BearerConfig = get_bearerconfig_from_drb(drb, rlc_config);
+-    if (UE->capability && UE->capability->rlc_Parameters && UE->capability->rlc_Parameters->ext2
+-        && UE->capability->rlc_Parameters->ext2->am_WithLongSN_RedCap_r17 == NULL) {
++    AssertFatal(rlc_BearerConfig->rlc_Config, "We expect rlc-Config to be always present when we configure a DRB\n");  // RCFIX-DIAG
++    const NR_RLC_Parameters_t *rp = UE->capability ? UE->capability->rlc_Parameters : NULL;  // RCFIX-DIAG
++    const bool rlc_long_sn = rp && rp->ext2 && rp->ext2->am_WithLongSN_RedCap_r17;  // RCFIX-DIAG
++    if (UE->is_redcap && !rlc_long_sn && rlc_BearerConfig->rlc_Config->present == NR_RLC_Config_PR_am) {  // RCFIX-DIAG
+       *rlc_BearerConfig->rlc_Config->choice.am->dl_AM_RLC.sn_FieldLength = NR_SN_FieldLengthAM_size12;
+       *rlc_BearerConfig->rlc_Config->choice.am->ul_AM_RLC.sn_FieldLength = NR_SN_FieldLengthAM_size12;
+     }
+-    AssertFatal(rlc_BearerConfig->rlc_Config, "We expect rlc-Config to be always present when we configure a DRB\n");
+     nr_rlc_add_drb(UE->rnti, drb->id, rlc_BearerConfig);
+ 
+     nr_lc_config_t c = {.lcid = rlc_BearerConfig->logicalChannelIdentity, .nssai = drb->nr.nssai};
