@@ -11,6 +11,9 @@
 !/README.md
 !/make_pkg.sh
 
+# ---- docs (위키 대신) ---
+!/docs/
+
 # ---- common ----
 !/common/
 /common/*
