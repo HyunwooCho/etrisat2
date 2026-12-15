@@ -11,9 +11,6 @@
 !/README.md
 !/make_pkg.sh
 
-# ---- docs (위키 대신) ---
-!/docs/
-
 # ---- common ----
 !/common/
 /common/*
@@ -21,6 +18,7 @@
 !/common/oai_hooks.sh
 !/common/hook_meta.py
 !/common/fix_tool.py
+!/common/readme_results.py
 
 # ---- cn5g (루트 하나만; 그룹 폴더의 cn5g 사본은 안 올림) ----
 !/cn5g/
@@ -101,6 +99,14 @@
 !/rc_ntn/uecap_rn2.xml
 !/rc_ntn/rn_*.patch
 !/rc_ntn/rn.env.example
+
+# ---- 시험 결과 (README 결과표의 원본; common/readme_results.py가 채움) ----
+!/results/
+/results/*
+!/results/*_dash.json
+
+# ---- docs (위키 대신; 폴더 안 전부. 단 아래 금지 블록은 여기에도 적용) ----
+!/docs/
 
 # ---- 절대 금지 (make_pkg.sh의 DENY와 같음; 위의 ! 보다 우선) ----
 runs/

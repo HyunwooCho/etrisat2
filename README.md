@@ -1,5 +1,120 @@
 # ETRISat2 — OAI 5G NR L2/L3 기능 시험 묶음 (rfsim)
 
+<!-- results:start -->
+## 최근 시험 결과 — 2026.w51
+
+_갱신 2026-12-15 · 그룹별 가장 최근 실행 · 전체 대시보드: `test/test_dashboard.html`에서 `results/<그룹>_dash.json` 열기_
+
+| 그룹 | 실행 | OAI | 🟢 Pass | 🟡 Partial | 🔴 Fail | 🔵 확인 필요 | 그 밖 |
+|---|---|---|---:|---:|---:|---:|---:|
+| **BL** 베이스라인 | bl_20261210_180846 | `OAI 1143f7500e 수정 파일 0개` | 9 | 1 |  |  |  |
+| **RC** RedCap | rc_20261211_134922 | `OAI 1143f7500e 수정 파일 8개` | 8 | 1 | 3 |  | 5 |
+| **NT** NTN | nt_20261215_144047 | `OAI 1143f7500e 수정 파일 18개` | 22 | 2 | 10 | 1 | 3 |
+| **RN** RedCap×NTN | rn_20261214_164142 | `2026.w37` | 7 |  | 1 |  |  |
+
+<details><summary><b>BL</b> 베이스라인 항목별 (10개, 2026-12-10T18:08:46+09:00)</summary>
+
+| TC | 결과 | 항목 | 할 일 |
+|---|---|---|---|
+| BL-01 | 🟢 Pass | SSB 송출 및 셀 탐색·동기 |  |
+| BL-02 | 🟢 Pass | SIB1 방송 및 SI 스케줄링 |  |
+| BL-03 | 🟢 Pass | 랜덤 액세스 4단계 절차 |  |
+| BL-04 | 🟢 Pass | RRC 연결 수립 |  |
+| BL-05 | 🟢 Pass | 보안 활성화 절차 |  |
+| BL-06 | 🟡 Partial | UE capability 조회 및 반영 | gNB 코드: capability 조회 필터를 셀 band로 (asn1_msg.c의 78 고정, rrc_gNB.c에서 셀 band 전달) |
+| BL-07 | 🟢 Pass | DRB 설정 및 RRCReconfiguration |  |
+| BL-08 | 🟢 Pass | NAS Registration 및 PDU Session 수립 |  |
+| BL-09 | 🟢 Pass | 상·하향 데이터 전달 및 L2 동작 |  |
+| BL-10 | 🟢 Pass | 연결 해제 · 상태 전이 · 재접속 |  |
+
+</details>
+
+<details><summary><b>RC</b> RedCap 항목별 (17개, 2026-12-11T13:49:22+09:00)</summary>
+
+| TC | 결과 | 항목 | 할 일 |
+|---|---|---|---|
+| RC-01 | 🟡 Partial | SIB1 RedCap IE 생성 | halfDuplexRedCapAllowed conf 파라미터와 SIB1 인코딩 추가 |
+| RC-01_1 | 🟢 Pass | NTN 미설정 셀의 SIB1 정합성 (cellBarredNTN) |  |
+| RC-02 | ⚪ N-A | RedCap 전용 initial DL BWP |  |
+| RC-03 | ⚪ N-A | RedCap 전용 initial UL BWP |  |
+| RC-04 | ⚪ N-A | NCD-SSB 구성 및 송출 |  |
+| RC-05 | 🔴 Fail | RedCap cell barring | nrUE cellBarredRedCap 해석 구현 후 p2b 재시험 |
+| RC-06 | 🔴 Fail | Msg1 early indication (RedCap 전용 RACH) | gNB RedCap 전용 RACH 구성(conf·SIB1)과 preamble 기반 RedCap 식별, nrUE preamble 선택 추가 |
+| RC-07 | 🟢 Pass | Msg3 early indication (LCID 35) |  |
+| RC-08 | 🟢 Pass | RedCap UE capability 파싱 |  |
+| RC-09 | 🟢 Pass | Reduced Rx / MIMO layer 제약 |  |
+| RC-10 | ⚪ N-A | RedCap dedicated RRCReconfiguration |  |
+| RC-11 | 🟢 Pass | Small RLC SN 구성 |  |
+| RC-12 | 🟢 Pass | Small PDCP SN 구성 |  |
+| RC-13 | 🟢 Pass | RedCap UE 간 scheduler context 분리 |  |
+| RC-14 | ⚪ N-A | DL/UL grant RedCap BW 제한 |  |
+| RC-15 | 🟢 Pass | TBS / MCS 상한 (변조 차수) |  |
+| RC-16 | 🔴 Fail | half-duplex FDD 스케줄링 | HD-FDD 지원 추가: SIB1 halfDuplexRedCapAllowed(RC-01), UE capability halfDuplexFDD-TypeA-RedCap-r17, 스케줄러 HD 제약 |
+
+</details>
+
+<details><summary><b>NT</b> NTN 항목별 (38개, 2026-12-15T14:40:47+09:00)</summary>
+
+| TC | 결과 | 항목 | 할 일 |
+|---|---|---|---|
+| NT-00 | 🔴 Fail | 위성 정보 공급 인터페이스 | 위성체 위치 입력 인터페이스 추가 (위성체 탑재 컴퓨터로부터 ephemeris 수신 → gNB가 epochTime에 맞춰 GNB_SAT_POSITION_UPDATE); 위성체 시각 입력 인터페이스 추가 (PPS·GNSS 시각 ↔ SFN 대응) |
+| NT-01 | 🟢 Pass | SIB19 생성 및 스케줄링 |  |
+| NT-02 | 🟢 Pass | ntn-Config-r17 내용 정확성 |  |
+| NT-03 | 🟢 Pass | ephemeris 표현 형식 지원 |  |
+| NT-04 | 🔴 Fail | SIB19 주기 갱신 및 SI change notification | 통상 SI 변경 통지·eDRX 구현 필요. 구현 뒤 SIB2 변경 회차(통지·valueTag 증가 기대)와 SIB19 갱신 회차(통지 없음 기대)를 대조해야 SIB19 예외 처리를 판별할 수 있음 |
+| NT-05 | 🟢 Pass | epochTime 라벨 정합성 |  |
+| NT-06 | 🔴 Fail | T430(ntn-UlSyncValidityDuration) 만료 시 동작 | UE: T430 만료 뒤 SIB19 재획득 시 UL 동기 회복 구현 (38.321 §5.2a 상향 재개 또는 C-RNTI RA). gNB 수용은 UE 훅(resume·ra)에서 확인됨 |
+| NT-07 | 🟡 Partial | cellSpecificKoffset 적용 | gNB 기동 순서 수정: 첫 SI를 첫 SIB1 뒤에 송출 (gNB_scheduler_bch.c SI PDCCH 캐시 시점), 수정 뒤 Koffset 16·17·18·19 재시험; (UE 한계) OAI UE의 상향 앞당김이 Koffset에 묶여, 3 + Koffset이 왕복 지연보다 작은 값은 rfsim에서 멈추거나 늦은 상향을 받아 주는 덕에만 접속됨 → Koffset 하한은 앞당김을 왕복 지연 기준으로 고친 UE로 재시험 |
+| NT-08 | 🟢 Pass | kmac 미송출 확인 (재생형) |  |
+| NT-09 | 🟢 Pass | ta-Common / drift / driftVariation 처리 |  |
+| NT-10 | 🟢 Pass | 폐루프 TA 명령과 UE 사전 보정의 정합 |  |
+| NT-11 | 🔴 Fail | 동적 Koffset 갱신 | Koffset 동적 갱신 추가 (SIB19 셀 Koffset 갱신 또는 UE별 Koffset 조정) |
+| NT-12 | 🟢 Pass | 고정 RTT 가정 코드 탐색·제거 |  |
+| NT-13 | 🟢 Pass | k1·k2 + Koffset의 UE 처리 시간(N1·N2) 여유 |  |
+| NT-14 | 🟢 Pass | SFN / slot wrap-around 처리 |  |
+| NT-15 | 🟢 Pass | 32 DL HARQ process |  |
+| NT-16 | 🟢 Pass | 32 UL HARQ process |  |
+| NT-17 | 🔴 Fail | HARQ feedback disabled 동작 | L2(gNB MAC) 수정: openair2/LAYER2/NR_MAC_gNB/gNB_scheduler_ulsch.c |
+| NT-18 | 🔵 확인 필요 | HARQ feedback disable → RLC AM 재전송 위임 |  |
+| NT-19 | 🟢 Pass | RLC AM 윈도우 정지 정량 분석 | 실제 서비스 처리율이 정해지면 다시 계산 |
+| NT-20 | 🔴 Fail | RLC 타이머 NTN 적합성 | 권장: t-Reassembly ≥ 78 ms (38.331 선택값 중 ms80 이상) |
+| NT-21 | 🟢 Pass | PDCP t-Reordering / COUNT 안정성 |  |
+| NT-22 | 🟢 Pass | PDCP discardTimer 적합성 |  |
+| NT-23 | 🟢 Pass | ra-ResponseWindow NTN 확장 | UE: SIB19 직후 송신 타임라인 전환이 끝난 뒤의 PRACH 기회를 고르도록 수정 (UE 결함 ①, 판정 밖) |
+| NT-24 | 🟡 Partial | contention resolution timer 확장 |  |
+| NT-25 | 🟢 Pass | RAR grant의 Koffset 반영 |  |
+| NT-26 | 🟢 Pass | long-delay RRC Setup 절차 |  |
+| NT-27 | 🟢 Pass | RRC 타이머 NTN 적합성 | 권장값 문서화는 n4·n5 결과와 함께 |
+| NT-28 | 🟢 Pass | NG Setup 및 Registration 경로 |  |
+| NT-29 | 🟢 Pass | PDU Session 수립 및 N3 tunnel |  |
+| NT-30 | 🟢 Pass | feeder-link 지연 하 NG 절차 |  |
+| NT-31 | 🔴 Fail | feeder-link 단절 및 복구 | gNB: 운용 중 N2 SCTP가 끊기면(COMM_LOST) AMF·UE context를 정리하고 SCTP 재연결·NG Setup을 다시 시도하는 처리 구현 (지금은 ngap_gNB_handlers.c:76에서 종료). 끊김 처리 경로 자체가 없어 새로 구현해야 함 (재연결 타이머, AMF 상태 관리, UE context 정리·UE Retention). 구현 뒤 n5c 재시험 (NG Setup 재수립·기존 UE 처리·새 UE 접속) |
+| NT-32 | 🔴 Fail | 슬롯 집성(aggregation) 설정 및 슬롯 선점 | 미지원 → NT-33·34·36 Blocked |
+| NT-33 | ⚪ Blocked | 반복 구간과 피드백 타이밍의 정합 (Koffset 조합) |  |
+| NT-34 | ⚪ Blocked | RV 순환 및 HARQ feedback disabled 조합 |  |
+| NT-35 | 🔴 Fail | Msg3 repetition 요청 식별 및 RAR 반영 |  |
+| NT-36 | ⚪ Blocked | DMRS bundling 윈도우의 스케줄러 제약 | 도입 때 스케줄러 제약은 설명 참고 |
+| NT-37 | 🔴 Fail | 링크 적응 부재 하 고정 MCS·반복 정책 결정 | 피드백이 꺼진 DL 프로세스의 MCS 정책(고정값·상한)과 반복 계수를 설계 문서로 정의 → 구현 (ADD: 프로세스별 정책, PDSCH 반복); 임시: MACRLCs dl_min_mcs = dl_max_mcs로 MCS 고정 가능 (CONFIG, 단 피드백을 켠 프로세스에도 일괄 적용); UL 링크 adaptation 유지는 NT-17 수정으로 해결 |
+
+</details>
+
+<details><summary><b>RN</b> RedCap×NTN 항목별 (8개, 2026-12-14T16:41:42+09:00)</summary>
+
+| TC | 결과 | 항목 | 할 일 |
+|---|---|---|---|
+| RN-01 | 🟢 Pass | RedCap UE의 NTN 셀 접속 (SIB1 RedCap + SIB19) |  |
+| RN-02 | 🟢 Pass | SIB1·SIB19 크기와 SI 창 |  |
+| RN-03 | 🟢 Pass | RedCap early indication + NTN RAR 창 |  |
+| RN-04 | 🟢 Pass | RedCap BWP 이내 할당 + Koffset 슬롯 |  |
+| RN-05 | 🔴 Fail | Half-Duplex + 32 HARQ / HARQ 피드백 끔 | HD RedCap 지원 추가 (RC-16과 같음: SIB1 halfDuplexRedCapAllowed, UE capability halfDuplexFDD-TypeA-RedCap-r17, 스케줄러 HD 제약). NTN에서는 Koffset만큼 밀린 PUSCH·HARQ-ACK 슬롯과 DL이 겹치지 않게 해야 함. 구현 뒤 HD uecap UE로 r3 재시험 |
+| RN-06 | 🟢 Pass | capability가 다른 RedCap UE 공존 |  |
+| RN-07 | 🟢 Pass | small SN + LEO RTT 창 멈춤 |  |
+| RN-08 | 🟢 Pass | SI 갱신 중 RedCap 정책 유지 |  |
+
+</details>
+
+<!-- results:end -->
+
 OAI gNB·nrUE를 rfsimulator로 돌려 베이스라인·RedCap·NTN·RedCap×NTN 시험 항목을 자동으로 실행하고 판정한다.
 OAI 소스는 들어 있지 않다. 각자 OAI 작업 트리를 쓰고, 시험용 훅은 시험할 때만 넣었다 뺀다.
 
