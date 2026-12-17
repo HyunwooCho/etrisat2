@@ -330,6 +330,8 @@ def prep_state(group, refresh=False, part='full'):
             hk_f = [ex.submit(timed, 'hook ' + t['group'], _hook_status, t, P, refresh) for t in ht]   # 실행 파일 문자열은 oai_hooks.sh가 기억해 두므로 (빌드 직후 한 번만 읽음) 도구끼리도 동시에
         for k_, f_ in fu.items():
             o[k_] = f_.result()
+        if full and o.get('dirty'):   # 고친 파일이 있을 때만: 훅·수정 패치(표지 줄)와 직접 고친 것을 나눔 → 태그 바꾸기 안내
+            o['dirty_direct'] = timed('dirty kinds', oai_dirty_kinds, oai)['direct']
         if full:
             o['others'] = timed('others', other_sources, oai, o.get('worktrees') or [])   # 소스가 없어도 (받는 사람 PC에서 다른 곳에 받아 둔 소스로 전환)
             hooks = [f_.result() for f_ in hk_f]
@@ -370,6 +372,48 @@ def oai_dirty(d):
     """고친(추적 중인) 파일 목록 — 훅이 들어가 있으면 여기에 나옴"""
     _, st, _ = git(d, 'status', '--porcelain', '--untracked-files=no')
     return [l[3:] for l in st.splitlines() if l.strip()]
+
+
+def oai_dirty_kinds(d):
+    """고친 파일을 둘로 나눔. hook: 모든 hunk에 표지(…-DIAG) 줄이 있는 파일 (훅·수정 패치 → 도구로 뺌),
+    direct: 표지 없는 hunk가 하나라도 있는 파일 (직접 고친 것 → 도구로 못 뺌). 참고용: 태그 바꾸기는 빼고 난 뒤 git status로 다시 확인"""
+    files = oai_dirty(d)
+    rc, out, _ = git(d, *DIFF_OPTS, '-U0', 'HEAD')
+    if rc:
+        return dict(hook=[], direct=files)
+    hook, direct, f, cur = set(), set(), None, None
+    def close():
+        if f and cur is not None:
+            (hook if cur else direct).add(f)
+    for l in out.splitlines():
+        if l.startswith('diff --git '):
+            close(); f, cur = None, None
+        elif l.startswith('--- a/') or l.startswith('+++ b/'):
+            f = l[6:].strip()
+        elif l.startswith('@@'):
+            close(); cur = False
+        elif cur is False and l.startswith('+') and not l.startswith('+++') and MARK_RE.search(l):
+            cur = True
+    close()
+    seen = hook | direct
+    direct |= {x for x in files if x not in seen}   # hunk 없이 바뀐 것 (모드·바이너리) → 직접
+    return dict(hook=sorted(hook - direct), direct=sorted(direct))
+
+
+def revert_all_cmd(group, ids, I):
+    """태그 바꾸기 전 '모두 빼기': ids = ['NT/t430', 'RC/fix_mimolayer', …]. 하나가 실패해도 나머지는 계속 (패치마다 따로)"""
+    q = shlex.quote
+    P = I.get('paths') or {}
+    env = f'OAI_DIR={q(P.get("OAI_DIR", ""))} BUILD_DIR={q(P.get("BUILD_DIR", ""))}'
+    TL = {t['group']: t for t in hook_tools(group)}
+    parts = []
+    for x in ids:
+        g_, _, n_ = str(x).partition('/')
+        if g_ in TL and re.match(r'^[\w-]+$', n_):
+            parts.append(f'{env} bash {q(TL[g_]["tool"])} revert {q(n_)} || rc=1')
+    if not parts:
+        return ''
+    return 'rc=0; echo "== 훅·수정 패치 모두 빼기 (' + str(len(parts)) + '개)"; ' + '; '.join(parts) + '; '
 
 
 def worktrees(d):
@@ -727,10 +771,20 @@ def prep_cmd(group, kind, body, I):
         have = as_user(f'git -C {q(oai)} rev-parse -q --verify {q(ref + "^{commit}")}') + f' >/dev/null || {{ echo "없는 태그·브랜치: {ref}"; exit 1; }}; '
         if kind == 'checkout':
             dirty = oai_dirty(oai)
-            if dirty:
+            rv = revert_all_cmd(group, body.get('revert') or [], I) if dirty else ''   # [모두 빼고 태그 바꾸기]: 먼저 빼고, 그래도 남으면 멈춤
+            if dirty and not rv:
                 return None, (f'고친 파일이 있어 태그를 바꾸지 않음 ({len(dirty)}개: {", ".join(dirty[:5])}{" …" if len(dirty) > 5 else ""}) '
-                              '— 시험용 훅이면 "모두 빼기" 뒤에, 직접 고친 것이면 커밋하거나 되돌린 뒤')
-            sc = (f'set -e; echo "== 태그 바꾸기: {oai} → {ref}"; echo "지금: $(git -c safe.directory=\\* -C {q(oai)} describe --tags --always)"; ' + fetch + have
+                              '— 시험용 훅·수정 패치면 [모두 빼고 이 폴더를 그 태그로 바꾸기], 직접 고친 것이면 extract로 패치로 저장하거나 되돌린 뒤')
+            clean = ''
+            if rv:
+                gs = f'git -c safe.directory=\\* -C {q(oai)}'
+                clean = (rv + f'left=$({gs} status --porcelain --untracked-files=no); '
+                         'if [ -n "$left" ]; then echo; echo "== 아직 고친 파일이 남아 태그를 바꾸지 않음:"; echo "$left" | sed "s/^/  /"; '
+                         'echo "→ 표지 없는 직접 수정이면: common/oai_hooks.sh extract로 수정 패치로 저장한 뒤 빼거나, git checkout -- <파일>로 되돌리기"; '
+                         'echo "→ 패치와 다른 표지 줄(foreign)이면: 그 패치를 [포팅]/[맞추기]한 뒤 다시 빼거나 직접 지우기"; '
+                         'echo "(빠진 훅·수정 패치는 빠진 그대로. 남은 것만 정리한 뒤 다시 [태그 바꾸기])"; exit 1; fi; '
+                         'echo "== 모두 빠짐 → 태그 바꾸기"; ')
+            sc = (f'set -e; echo "== 태그 바꾸기: {oai} → {ref}"; echo "지금: $(git -c safe.directory=\\* -C {q(oai)} describe --tags --always)"; ' + clean + fetch + have
                   + as_user(f'git -C {q(oai)} -c advice.detachedHead=false checkout {q(ref)}')
                   + f'; echo "바뀐 버전: $(git -c safe.directory=\\* -C {q(oai)} describe --tags --always)  $(git -c safe.directory=\\* -C {q(oai)} log -1 --format=\'%h %s\')"'
                   + '; echo "소스가 바뀜 → 전체 빌드 필요 (부분 빌드로는 안 됨). 필요한 훅은 빌드 전에 다시 넣기"')
@@ -839,8 +893,17 @@ def prep_cmd2(group, kind, body, I):
         return ('rc=0; ' + '; '.join(parts) + '; if [ $rc -ne 0 ]; then echo; echo "충돌·오류가 있는 패치는 바뀌지 않음: 위 .port_work/ 파일을 고친 뒤 다시 포팅 (또는 그 파일을 Claude에게 보여 주기)"; fi; '
                 + ' '.join(f'chown -R {q(REAL_USER)}: {q(os.path.dirname(TL[g_]["tool"]))} 2>/dev/null;' for g_ in by if g_ in TL) + ' exit $rc'), \
             ('현재 버전으로 포팅 (' + ', '.join(g_ + ' ' + ' '.join(ns) for g_, ns in by.items()) + ')')
+    if kind == 'hooks' and body.get('act') == 'revert' and body.get('tool') == '*':   # 여러 그룹의 훅·수정 패치를 한 번에 빼기 (태그 바꾸기 전, 이름: <그룹>/<패치>)
+        rv = revert_all_cmd(group, body.get('names') or [], I)
+        if not rv:
+            return None, '뺄 훅·수정 패치 없음'
+        oai = (I.get('paths') or {}).get('OAI_DIR', '')
+        return (rv + f'echo; echo "== 남은 고친 파일"; git -c safe.directory=\\* -C {q(oai)} status --porcelain --untracked-files=no | sed "s/^/  /"; '
+                f'[ -z "$(git -c safe.directory=\\* -C {q(oai)} status --porcelain --untracked-files=no)" ] && echo "  없음 → 이 폴더를 다른 태그로 바꿀 수 있음"; '
+                'echo "(실행 파일에는 아직 들어 있음: 이 폴더에서 계속 시험하려면 다시 빌드)"; exit $rc'), \
+            f'훅·수정 패치 모두 빼기 ({rv.count(" revert ")}개)'
     if kind == 'hooks':
-        act, names = body.get('act'), [n for n in (body.get('names') or ['all']) if re.match(r'^[\w-]+$', n)]
+        act, names = body.get('act'),[n for n in (body.get('names') or ['all']) if re.match(r'^[\w-]+$', n)]
         tl = next((t for t in hook_tools(group) if t['group'] == body.get('tool')), None)
         if act not in ('apply', 'revert', 'port') or not tl or not names:
             return None, '훅 동작·도구 확인'

@@ -86,6 +86,8 @@ main.wrap{padding-top:20px;padding-bottom:48px}
 .btn.sm{padding:2px 10px;font-size:14.5px}
 .msg{font-size:15px;margin-top:8px;min-height:1.2em}
 .msg.err{color:var(--fail)} .msg.ok{color:var(--pass)}
+.dirtybox{margin-top:8px;padding:8px 12px;border:1px solid var(--partial);border-radius:6px;background:var(--partial-bg)}
+.dirtybox p{margin:4px 0} .dirtybox ul{margin:4px 0 6px;padding-left:20px} .dirtybox .row{margin-top:6px}
 .fl{font-size:15px;color:var(--ink3)}
 
 /* 설정 */
@@ -935,13 +937,27 @@ function prepHtml(I, P) {
       <button class="btn pri" data-prep="clone" ${dis}>소스 받기</button> ${why}</details>`;
   const dirty = o.dirty || [], W = [...(o.worktrees || []), ...(o.others || [])], bd = ((I.paths || {}).BUILD_DIR || "");
   const real = p => (p || "").replace(/\/+$/, "");
+  // 이 폴더에 들어 있는 훅·수정 패치 (모든 그룹) → 태그 바꾸기 전에 빼도록 안내. 직접 고친 파일(표지 없는 수정)은 도구로 못 뺌
+  const inH = (P.hooks || []).flatMap(h => (h.rows || []).filter(r => r.src && !/^(none|unknown)$/.test(r.src)).map(r => ({ id: h.group + "/" + r.name, n: r.name, fix: r.kind === "fix", src: r.src })));
+  const ddir = o.dirty_direct || [], rvIds = inH.map(x => x.id).join(" ");
+  const listN = a => esc(a.map(x => x.n + (x.src === "applied" ? "" : ` (${x.src})`)).join(", "));
+  const hkIn = inH.filter(x => !x.fix), fxIn = inH.filter(x => x.fix);
+  const dirtyBox = !dirty.length ? "" : `<div class="dirtybox">
+      <p><span class="st warn">이 폴더 소스에 고친 파일 ${dirty.length}개</span> 이 폴더를 다른 태그로 바꾸려면 먼저 모두 빼야 함</p>
+      <ul class="fl">${hkIn.length ? `<li>시험용 훅 ${hkIn.length}개: <span class="mono">${listN(hkIn)}</span></li>` : ""}${fxIn.length ? `<li>수정 패치 ${fxIn.length}개: <span class="mono">${listN(fxIn)}</span></li>` : ""}
+        ${ddir.length ? `<li><b>직접 고친 파일 ${ddir.length}개</b> (표지 없는 수정, 도구로 못 뺌): <span class="mono">${esc(ddir.slice(0, 5).join(", "))}${ddir.length > 5 ? " …" : ""}</span></li>` : ""}
+        ${!inH.length && !ddir.length ? `<li><span class="mono">${esc(dirty.slice(0, 5).join(", "))}${dirty.length > 5 ? " …" : ""}</span> (훅 상태 확인 중이면 잠시 뒤 다시)</li>` : ""}</ul>
+      <p class="fl">빼도 패치 파일(그룹 폴더의 *.patch)은 그대로 → 새 태그에서 다시 넣으면 됨 (hunk가 안 맞으면 [포팅]). 넣은 채로 두고 싶으면 아래 [새 작업 폴더로 만들기]: 이 폴더는 그대로, 새 태그는 다른 폴더에</p>
+      ${ddir.length ? `<p class="fl">직접 고친 파일은 먼저 정리: 남길 것은 <span class="mono">common/oai_hooks.sh extract</span>로 수정 패치로 저장한 뒤 빼기 · 버릴 것은 <span class="mono">git checkout -- &lt;파일&gt;</span> · 잠시 치워 둘 것은 <span class="mono">git stash</span></p>` : ""}
+      ${inH.length ? `<div class="row">${ddir.length ? `<button class="btn" data-prep="hooks" data-act="revert" data-tool="*" data-names="${esc(rvIds)}" ${dis}>훅·수정 패치 모두 빼기</button>`
+        : `<button class="btn pri" data-prep="checkout" data-revert="${esc(rvIds)}" ${dis || (P.partial ? "disabled" : "")}>모두 빼고 이 폴더를 그 태그로 바꾸기</button><button class="btn" data-prep="hooks" data-act="revert" data-tool="*" data-names="${esc(rvIds)}" ${dis}>모두 빼기만</button>`}</div>` : ""}</div>`;
   const tagForm = !o.git ? "" : `<details class="clone"${S.tagOpen ? " open" : ""} id="tagbox"><summary class="fl">다른 태그로 시험 (태그 바꾸기 · 태그별 작업 폴더)</summary>
       <datalist id="tag-list">${(o.tags || []).map(t => `<option value="${esc(t)}">`).join("")}</datalist>
       <div class="opts"><label class="mono">태그·브랜치</label><input type="text" id="tg-ref" list="tag-list" placeholder="예: 2026.w37" value="${esc(S.tagRef || "")}"><span class="fl">목록은 받아 둔 태그 (없는 태그는 원격에서 fetch 후 찾음)</span>
         <label class="mono">작업 폴더</label><input type="text" id="tg-dest" placeholder="${esc(real(o.dir).replace(/[^/]+$/, "") + "oai_<태그>")}"><span class="fl">새 작업 폴더로 만들 때만. 비우면 소스 옆 oai_&lt;태그&gt;</span></div>
-      <div class="row" style="margin-top:6px"><button class="btn" data-prep="checkout" ${dis || (dirty.length || P.partial ? "disabled" : "")} title="${dirty.length ? "고친 파일이 있으면 바꿀 수 없음 (훅 모두 빼기 뒤에)" : "이 폴더의 소스를 그 태그로 (전체 빌드 다시)"}">이 폴더를 그 태그로 바꾸기</button>
+      <div class="row" style="margin-top:6px"><button class="btn" data-prep="checkout" ${dis || (dirty.length || P.partial ? "disabled" : "")} title="${dirty.length ? "고친 파일이 있으면 바꿀 수 없음 → 아래 [모두 빼고 이 폴더를 그 태그로 바꾸기]" : "이 폴더의 소스를 그 태그로 (전체 빌드 다시)"}">이 폴더를 그 태그로 바꾸기</button>
         <button class="btn pri" data-prep="worktree" ${dis} title="저장소(.git)는 공유, 소스·빌드 결과는 폴더마다 따로 → 오갈 때 다시 빌드할 필요 없음">새 작업 폴더로 만들기</button>${why}</div>
-      ${dirty.length ? `<p class="fl"><span class="st warn">고친 파일 ${dirty.length}개</span> 이 폴더 태그 바꾸기는 훅을 모두 뺀 뒤에 (<span class="mono">${esc(dirty.slice(0, 4).join(", "))}${dirty.length > 4 ? " …" : ""}</span>)</p>` : ""}
+      ${dirtyBox}
       <p class="fl">자주 오가면 작업 폴더 쪽이 빠름: 태그마다 한 번만 전체 빌드하고, 위 작업 폴더 목록에서 쓸 폴더만 바꾸면 됨. 훅도 폴더마다 따로 들어감</p></details>`;
   const wtRows = P.partial ? `<p class="fl" style="margin-top:10px">작업 폴더 · 따로 받은 소스 · 고친 파일 확인 중…</p>` : W.length > 1 || (o.others || []).length ? `<div class="vt" style="margin-top:10px">OAI 소스 (작업 폴더 · 따로 받은 소스)</div><div class="tw"><table class="t"><thead><tr><th>폴더</th><th>버전</th><th>빌드</th><th></th></tr></thead><tbody>
       ${W.map(w => { const cur = real(w.path) === real(o.dir);
@@ -1090,14 +1106,17 @@ function bindPrep(I, P) {
     if (k === "clone") Object.assign(body, { url: $("#cl-url").value.trim(), ref: $("#cl-ref").value.trim(), dest: $("#cl-dest").value.trim(), use: !!($("#cl-use") || {}).checked });
     if (k === "build") Object.assign(body, b.dataset.quick ? { quick: true } : { deps: $("#b-deps").checked, clean: $("#b-clean").checked, ninja: $("#b-ninja").checked });
     if (k === "checkout" || k === "worktree") { body.ref = $("#tg-ref").value.trim(); if (k === "worktree") body.dest = $("#tg-dest").value.trim();
-      if (!body.ref) { alert("태그·브랜치를 넣으세요"); $("#tg-ref").focus(); return; } S.tagRef = body.ref; }
+      if (!body.ref) { alert("태그·브랜치를 넣으세요"); $("#tg-ref").focus(); return; } S.tagRef = body.ref;
+      if (k === "checkout" && b.dataset.revert) body.revert = b.dataset.revert.split(" ").filter(Boolean); }
     if (k === "apt") body.pkgs = b.dataset.pkgs.split(" ");
     if (k === "cn5g") body.act = b.dataset.act;
     if (k === "hooks") Object.assign(body, { act: b.dataset.act, tool: b.dataset.tool, names: b.dataset.names.split(" "), build: b.dataset.act !== "port" && !!(b.closest(".card") && b.closest(".card").querySelector(".h-build") && b.closest(".card").querySelector(".h-build").checked) });   // 포팅은 패치 파일만 바꿈 (소스는 그대로라 빌드 없음)
-    const say = { checkout: `${P.oai.dir}\n지금 ${P.oai.describe} → ${body.ref}\n\n소스가 바뀌므로 다음에 전체 빌드가 필요 (수십 분)`,
+    const rvSay = ids => (ids || []).map(x => x.split("/").pop()).join(", ");
+    const say = { checkout: `${P.oai.dir}\n지금 ${P.oai.describe} → ${body.ref}\n\n${body.revert ? `먼저 훅·수정 패치 ${body.revert.length}개를 뺌: ${rvSay(body.revert)}\n(패치 파일은 그대로 → 새 태그에서 다시 넣기. 빼고도 고친 파일이 남으면 태그를 바꾸지 않고 멈춤)\n\n` : ""}소스가 바뀌므로 다음에 전체 빌드가 필요 (수십 분)`,
       worktree: `새 작업 폴더: ${body.dest || "(소스 옆 oai_" + (body.ref || "").replace(/[^\w.-]/g, "_") + ")"}\n태그: ${body.ref}\n\n저장소는 공유, 소스·빌드는 따로. 만든 뒤 "이 폴더 쓰기" → 전체 빌드`, clone: `소스 받기\n${body.url} ${body.ref}\n→ ${body.dest}`, build: body.quick ? "부분 빌드 (바뀐 소스만, nr-softmodem·nr-uesoftmodem)" : `OAI 빌드${body.deps ? " (의존 패키지 설치 포함)" : ""}${body.clean ? " (깨끗이)" : ""} — 수십 분`,
       tracer: "T-tracer 빌드", apt: `설치: ${body.pkgs && body.pkgs.join(", ")}`, cn5g: { up: "코어망 올리기", down: "코어망 내리기 (돌고 있는 시험이 있으면 끊김)", status: "코어망 상태", init: "코어망 compose를 공용 폴더로 가져오기" }[body.act],
-      hooks: body.act === "port"
+      hooks: body.tool === "*" && body.act === "revert" ? `훅·수정 패치 ${body.names.length}개 모두 빼기: ${rvSay(body.names)}\n이 폴더 소스에서만 뺌 (패치 파일은 그대로). 다시 빌드하기 전까지 실행 파일에는 남아 있음`
+        : body.act === "port"
         ? (fx => `${fx ? "수정 패치" : "훅"}를 현재 버전으로 포팅: ${(body.names || []).map(n => n.split("/").pop()).join(" ")}\n패치 파일만 바꿔 씀 (OAI 소스·실행 파일은 그대로). 시험에 쓰려면 이어서 [넣기] 또는 [${fx ? "수정 패치" : "훅"} 모두 넣기]`)((body.names || []).every(n => /^fix_/.test(n.split("/").pop())))
         : `${(body.names || []).every(n => /^fix_/.test(n)) ? "수정 패치" : "시험용 훅"} ${body.act === "apply" ? "넣기" : "빼기"}: ${body.names && body.names.join(" ")}\n${body.build ? "이어서 부분 빌드" : "(다시 빌드해야 실행 파일에 반영)"}`,
       kill_stale: `남은 OAI 프로세스 ${(P.stale || []).length}개 정리\n${(P.stale || []).map(x => x.pid + " " + x.bin + " " + (x.conf || "")).join("\n")}` }[k];
