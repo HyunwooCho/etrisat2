@@ -273,7 +273,7 @@ for l in open(sys.argv[1], errors="replace"):
     m = re.match(r"(\d+\.\d+) ", l)
     if not m: continue
     t = float(m.group(1))
-    o = re.search(r"Satellite orbit: time (-?\d+(?:\.\d+)?) s", l)
+    o = re.search(r"Satellite orbits?: time (-?\d+(?:\.\d+)?) s", l)
     if o: W.append(t); R.append(float(o.group(1))); continue   # 궤도 시각(무선 s). n4처럼 패스 끝에서 패스 처음으로 돌아갈 수 있음
     if "Found SIB19" in l: S.append(t)
     if "dropped [test" in l:   # 진단 훅이 버린 SIB19는 수신으로 치지 않고, 그 구간은 기대값 계산에서 뺌
@@ -1017,7 +1017,7 @@ n4_pass() {  # n4_pass <접미사 ("" 또는 k014, e)> <conf> <접속 대기 s> 
     while (( $(date +%s) < end )); do
       gnb_alive || { log "  [경고] gNB가 종료됨 ($GNB_LOG)"; break; }
       kill -0 "$UPID" 2>/dev/null || { log "  [경고] UE가 종료됨 ($ULOG)"; break; }
-      ot=$(tail -n 3000 "$GNB_LOG" | grep -a "Satellite orbit: time" | tail -1 | grep -oE 'time -?[0-9.]+' | awk '{print $2}')
+      ot=$(tail -n 3000 "$GNB_LOG" | grep -a -E "Satellite orbits?: time" | tail -1 | grep -oE 'time -?[0-9.]+' | awk '{print $2}')
       if [[ -n $ot ]]; then
         if awk -v a="$ot" -v b="$last" 'BEGIN{exit !(a < b - 1)}'; then
           log "  위성 패스 반복 감지: rfsim 위성 모델의 궤도 시각 (${last} s → ${ot} s)"
@@ -2170,7 +2170,7 @@ if iep:
 def epoch_truth():
     lf1 = logf("gnb_n1")
     if not lf1 or not G1: return {}
-    RO = re.compile(r"Satellite orbit: time (-?\d+(?:\.\d+)?) s, Position = \((-?[\d.]+), (-?[\d.]+), (-?[\d.]+)\)")
+    RO = re.compile(r"Satellite orbits?: time (-?\d+(?:\.\d+)?) s, Position = \((-?[\d.]+), (-?[\d.]+), (-?[\d.]+)\)")
     TR = []
     with opn(lf1) as fh:
         for l in fh:
@@ -2689,7 +2689,7 @@ for c in cyc:
                round(g2[1], 1) if g2 else "", round(2 * g2[0] / 299792.458, 2) if g2 else ""])
 # 접속 순간의 위성 기하: gNB 궤도 로그(무선 1 s마다, UE 연결 중에만 찍힘)에서 회차 구간의 RA 시점별 위치
 #   ra_first = 첫 RA 시도, ra_last = 마지막 RA 시도, attach = 첫 Msg4 ACK(RA 완료). UE 첫 SIB19는 연결 직후 값이라 기다렸다 붙으면 0°로 남음
-RE_ORB_ = re.compile(r"\[HW\]\s+I Satellite orbit: time (-?[\d.]+) s, Position = \((-?[\d.]+), (-?[\d.]+), (-?[\d.]+)\)")
+RE_ORB_ = re.compile(r"\[HW\]\s+I Satellite orbits?: time (-?[\d.]+) s, Position = \((-?[\d.]+), (-?[\d.]+), (-?[\d.]+)\)")
 RE_RA_ = re.compile(r"\[RAPROC\] \d+\.\d+ Initiating RA procedure with preamble \d+, energy ([\d.]+) dB")
 def _el(y, z):
     dz = z - 6377900.0; d_ = math.hypot(y, dz); return round(math.degrees(math.asin(dz / d_)), 2), round(2 * d_ / 299792458 * 1e3, 2)
@@ -2835,7 +2835,7 @@ json.dump(siord, open(f"{OBS}/si_order.json", "w"))
 wcsv("attach_geo.csv", ["tag", "phase", "gnb", "attach_ok", "sib19_rx_pcap", "elev_first", "rtt_first_ms", "elev_last", "rtt_last_ms",
                         "orbit_t_attach", "elev_attach", "rtt_attach_ms", "elev_ra_first", "elev_ra_last", "ra_n_gnb"], ag)
 # n4 궤도 추적: gNB 로그(궤도 시각·위치·UL 지연·Doppler, 무선 1 s마다) + UE 로그(DL 지연·Doppler) + 연속 ping(-D epoch)
-RE_ORB = re.compile(r"^(\d+\.\d+) \[HW\]\s+I Satellite orbit: time (-?[\d.]+) s, Position = \((-?[\d.]+), (-?[\d.]+), (-?[\d.]+)\)")
+RE_ORB = re.compile(r"^(\d+\.\d+) \[HW\]\s+I Satellite orbits?: time (-?[\d.]+) s, Position = \((-?[\d.]+), (-?[\d.]+), (-?[\d.]+)\)")
 RE_UL = re.compile(r"Uplink delay (-?[\d.]+) ms, Doppler shift UE->SAT (-?[\d.]+) kHz")
 RE_DL = re.compile(r"^(\d+\.\d+) \[HW\]\s+I Downlink delay (-?[\d.]+) ms, Doppler shift SAT->UE (-?[\d.]+) kHz")
 track = []
@@ -3663,12 +3663,12 @@ def ta_residual():
         for g_ in sorted({c.get("gnb") for c in cyc if c.get("gnb")}):
             if re.match(r"gnb_n(4e|3d)$", g_): continue   # 위치 오차를 일부러 넣은 n4e·피드백 끈 n3d는 기준 잔차에서 뺌 (n4e는 NT-10 추종 행에서 따로)
             t_ = rd(f"{g_}.log") or rd(f"{g_}.log.gz", True) or ""
-            if "Received ULSCH sdu" not in t_: continue
+            if "Received ULSCH sdu" not in t_ and "timing advance command =" not in t_: continue   # w49: TA 명령 값으로 대신
             srcs.append(g_)
-            for m in re.finditer(r"Received ULSCH sdu from PHY \(rnti \w+\) ul_cqi \d+ TA (\d+)", t_):
+            for m in (re.finditer(r"Received ULSCH sdu from PHY \(rnti \w+\) ul_cqi \d+ TA (\d+)", t_) if "Received ULSCH sdu" in t_ else re.finditer(r"NR MAC CE timing advance command = (\d+)", t_)):
                 v = int(m.group(1))
                 if v != 65535: tav[v] += 1
-            tasch += t_.count("TA scheduled")
+            tasch += t_.count("TA scheduled") or t_.count("timing advance command =")
         _TA_CACHE = (tav, tasch, srcs)
     return _TA_CACHE
 TA_RULE = [   # 설명 상자 셋: 이 TC가 보는 것 → TA를 맞추는 두 방식 (TA 명령 표 포함) → NTN에서의 최종 TA
@@ -6067,7 +6067,7 @@ if n3g:
         if c.get("phase") == "n4":   # 패스 반복(궤도 시각이 패스 처음으로 돌아감) 뒤는 위성 순간 이동 구간이라 빼고 그 앞까지만 (NT-11과 같은 기준)
             lo_ = None
             for i_ in range(a, min(b, len(L))):
-                m_ = re.search(r"Satellite orbit: time (-?[\d.]+) s", L[i_])
+                m_ = re.search(r"Satellite orbits?: time (-?[\d.]+) s", L[i_])
                 if not m_: continue
                 v_ = float(m_.group(1))
                 if lo_ is not None and v_ < lo_ - 30: b = i_; break
@@ -6270,7 +6270,7 @@ def in_pass(tag):   # n4: 패스 반복(궤도 시각이 패스 처음으로 돌
         t_ = rd(f"{who}_{tag}.log") or rd(f"{who}_{tag}.log.gz", True) or ""
         last = None; wrapped = False
         for l in t_.splitlines():
-            m = re.search(r"Satellite orbit: time (-?[\d.]+) s", l)
+            m = re.search(r"Satellite orbits?: time (-?[\d.]+) s", l)
             if m:
                 v = float(m.group(1))
                 if last is not None and v < last - 30: wrapped = True
@@ -6403,9 +6403,9 @@ def nt10_track():
                           brief="위치 오차 사본 접속 실패: RAPID 불일치 (이른 도착)" if mm_["pairs"] else "위치 오차 사본 접속 실패 (추종 미측정)")
     t_ = rd(f"{c_['gnb']}.log") or rd(f"{c_['gnb']}.log.gz", True) or ""
     ORB = [(float(a), float(b), float(y), float(z)) for a, b, y, z in
-           re.findall(r"(?m)^(\d+\.\d+) .*?Satellite orbit: time (-?[\d.]+) s, Position = \(-?[\d.]+, (-?[\d.]+), (-?[\d.]+)\)", t_)]
-    TA = [(float(a), int(v)) for a, v in re.findall(r"(?m)^(\d+\.\d+) .*?Received ULSCH sdu from PHY \(rnti \w+\) ul_cqi \d+ TA (\d+)", t_) if int(v) != 65535]
-    ncmd = t_.count("TA scheduled")
+           re.findall(r"(?m)^(\d+\.\d+) .*?Satellite orbits?: time (-?[\d.]+) s, Position = \(-?[\d.]+, (-?[\d.]+), (-?[\d.]+)\)", t_)]
+    TA = [(float(a), int(v)) for a, v in re.findall(r"(?m)^(\d+\.\d+) .*?Received ULSCH sdu from PHY \(rnti \w+\) ul_cqi \d+ TA (\d+)" if "Received ULSCH sdu" in t_ else r"(?m)^(\d+\.\d+) .*?NR MAC CE timing advance command = (\d+)", t_) if int(v) != 65535]
+    ncmd = t_.count("TA scheduled") or t_.count("timing advance command =")
     d_ = num(env.get("N4E_POS_ERR_M")) or 0.0; Re = 6377900.0
     errs = [2 * (math.hypot(y - d_, z - Re) - math.hypot(y, z - Re)) / 299792458 * 1e6 for _, _, y, z in ORB if z > Re]   # 사전 보정 오차 (µs, 지평선 위)
     if not TA: return None, crow("△", it, "MAC debug 로그에 PUSCH TA 값 없음", f"position0 y + {d_:g} m", exp_, ph="n4", brief="TA 값 없음")
