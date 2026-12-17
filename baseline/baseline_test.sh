@@ -543,7 +543,7 @@ run_cycle() {  # run_cycle <n> [UE 추가 옵션]
   local end=$(( $(date +%s) + ATTACH_TIMEOUT ))
   while (( $(date +%s) < end )); do
     kill -0 "$upid" 2>/dev/null || { log "  UE 프로세스 종료됨"; break; }
-    if grep -q "bringing TUN $UE_TUN up" "$uelog" 2>/dev/null; then
+    if grep -q -E "bringing TUN $UE_TUN up|TUN Interface $UE_TUN successfully configured" "$uelog" 2>/dev/null; then
       ip=$(ip -4 -o addr show "$UE_TUN" 2>/dev/null | awk '{print $4}' | cut -d/ -f1)
       [[ -n $ip ]] && { ok=1; t_ip=$(now); break; }
     fi
@@ -570,7 +570,7 @@ run_cycle() {  # run_cycle <n> [UE 추가 옵션]
   # 회차 지표 (UE 로그 기준, 시각은 UE 로그 wall 타임스탬프)
   local s_srch s_sync s_ra s_tun ra_try cr_fail t300 sync_fail
   s_srch=$(ts_of "$uelog" "Starting cell search"); s_sync=$(ts_of "$uelog" "Initial sync successful")
-  s_ra=$(ts_of "$uelog" "RA procedure succeeded"); s_tun=$(ts_of "$uelog" "bringing TUN")
+  s_ra=$(ts_of "$uelog" "RA procedure succeeded"); s_tun=$(ts_of "$uelog" "bringing TUN\|TUN Interface .* successfully configured")
   ra_try=$(cnt "$uelog" "Initialization of 4-Step CBRA"); cr_fail=$(cnt "$uelog" "Contention resolution failed")
   t300=$(cnt "$uelog" "T300 expired"); sync_fail=$(cnt "$uelog" "synch Failed")
   d() { [[ -n $1 && -n $2 ]] && sub "$1" "$2" || echo NA; }

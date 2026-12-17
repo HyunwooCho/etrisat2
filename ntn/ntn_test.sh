@@ -564,7 +564,7 @@ wait_attach() {  # wait_attach <timeout> → 0 성공
        && (( ${UE_RETRY:-0} < UE_STUCK_RETRY )); then
       ue_stuck_restart; tsync=""; end=$(( $(date +%s) + to )); continue
     fi
-    if grep -q "bringing TUN $UE_TUN up" "$ULOG" 2>/dev/null; then
+    if grep -q -E "bringing TUN $UE_TUN up|TUN Interface $UE_TUN successfully configured" "$ULOG" 2>/dev/null; then
       ip=$(ip netns exec "$NS_NAME" ip -4 -o addr show "$UE_TUN" 2>/dev/null | awk '{print $4}' | cut -d/ -f1)
       if [[ -n $ip ]]; then
         UIP=$ip; UTIP=$(now)

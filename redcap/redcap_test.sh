@@ -575,7 +575,7 @@ wait_attach() {  # wait_attach <role> <timeout> → 0 성공
   end=$(( $(date +%s) + to ))
   while (( $(date +%s) < end )); do
     kill -0 "${UPID[$r]}" 2>/dev/null || { log "  UE 프로세스 종료됨 (${ULOG[$r]})"; return 1; }
-    if grep -q "bringing TUN $UE_TUN up" "${ULOG[$r]}" 2>/dev/null; then
+    if grep -q -E "bringing TUN $UE_TUN up|TUN Interface $UE_TUN successfully configured" "${ULOG[$r]}" 2>/dev/null; then
       ip=$(ip netns exec "$ns" ip -4 -o addr show "$UE_TUN" 2>/dev/null | awk '{print $4}' | cut -d/ -f1)
       if [[ -n $ip ]]; then
         UIP[$r]=$ip; UTIP[$r]=$(now)

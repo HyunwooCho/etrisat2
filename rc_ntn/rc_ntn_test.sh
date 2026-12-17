@@ -224,7 +224,7 @@ wait_attach() {  # wait_attach <a|b> <timeout> → 0 성공 (동기 뒤 SIB1 없
       mv -f "$u" "${u%.log}.stuck${URETRY[$r]}.log" 2>/dev/null; sleep 2
       UE_RESTARTING=1; start_ue "$r" "${UTAG[$r]}"; UE_RESTARTING=0; tsync=""; end=$(( $(date +%s) + to )); continue
     fi
-    if grep -q "bringing TUN $UE_TUN up" "$u" 2>/dev/null; then
+    if grep -q -E "bringing TUN $UE_TUN up|TUN Interface $UE_TUN successfully configured" "$u" 2>/dev/null; then
       ip=$(ip netns exec "${NSN[$r]}" ip -4 -o addr show "$UE_TUN" 2>/dev/null | awk '{print $4}' | cut -d/ -f1)
       if [[ -n $ip ]]; then
         UIP[$r]=$ip; UTIP[$r]=$(now)
