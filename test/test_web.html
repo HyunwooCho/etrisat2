@@ -1172,7 +1172,7 @@ function liveHtml(I, job, r) {
     ${P.state === "post" ? `<p class="anote">모든 회차 끝 — 남은 기록 변환, 관측 정리, 판정 중</p>` : ""}
     ${cur ? `<div class="now"><div class="now-h"><span class="pc ${P.state === "analyzing" ? "ana" : "cur"}">${P.state === "analyzing" ? "분석 중" : "지금"}</span><b class="mono">${esc(cur.id)}</b> <b>${esc(fixN(cur.title))}</b> <span class="tcs">${cur.tcs.map(t => `<span>${esc(t)}</span>`).join("")}</span>${P.note ? `<span class="fl">· ${esc(P.note)}</span>` : ""}</div>
       ${cyc}
-      <div class="now-b"><div>${v.map(x => `<div class="vt">${esc(x.id)} · ${esc(x.title)}</div><div class="dg">${diagram(JSON.parse(fixN(JSON.stringify(x))), r.net || {}, v.length === 1)}</div>`).join("")}
+      <div class="now-b"><div>${v.map(x => `<div class="vt">${esc(x.id)} · ${esc(x.title)}</div><div class="dg">${diagram(JSON.parse(fixN(JSON.stringify(x))), r.net || {}, v.length === 1, v)}</div>`).join("")}
           ${r.net ? `<p class="fl dgl"><span style="color:var(--pass)">●</span> 실행 중 <span style="color:var(--ink3)">●</span> 정상 종료·아직 안 뜸 <span style="color:var(--fail)">●</span> 비정상 종료 (assertion·segfault 등) · 주소·포트는 지금 돌고 있는 프로세스에서 읽음 (UE: netns 주소 → rfsim 서버 주소:포트, TUN = 코어망이 준 UE IP)${(r.net.iperf_srv || []).length ? " · iperf3 서버 :" + r.net.iperf_srv.join(", :") : ""}</p>` : ""}</div>
         <div>${v.map(x => `<div class="vt">${esc(x.id)} 순서</div><ol class="steps">${x.steps.map(t => `<li>${esc(fixN(t))}</li>`).join("")}</ol>`).join("")}
           <div class="vt">보는 것</div><ul class="looks">${cur.looks.map(t => `<li>${esc(t)}</li>`).join("")}</ul></div></div></div>` : ""}
@@ -1182,14 +1182,24 @@ function liveHtml(I, job, r) {
       <span class="grow"></span><button class="btn danger" data-act="stop">중지</button></div>`;
 }
 /* 구성도: 왼쪽 gNB, 오른쪽 UE들. 순차는 번호, 동시는 묶음 괄호, UE가 없으면 방송 */
-function diagram(v, net, only) {   // net: 실행 중일 때 서버가 준 gNB·UE 프로세스의 IP·포트 (없으면 계획 화면: 상태 점·주소 줄 없음)
+function diagram(v, net, only, sibs) {   // net: 실행 중일 때 서버가 준 gNB·UE 프로세스의 IP·포트 (없으면 계획 화면: 상태 점·주소 줄 없음)
+  //   sibs: 같은 회차의 구성도 전부 (gNB conf가 같은 변형끼리 UE conf로 가리기 위함, n4·n4e 등)
   //   only: 이 회차의 구성도가 하나뿐인지. 여럿(p2a·p2b처럼 차례로 띄우는 gNB)이면 conf·로그 이름으로 이 구성도의 것만 골라 씀
   const live = !!net, W = 640, gW = 230, uW = 300, uX = W - uW - 4, uH = live ? 104 : 70, gap = 10, ues = v.ues || [];
   const ordN = v.mode === "sequential" && ues.length > 1;   // 접속 순서 번호: 차례로 띄우는 UE가 둘 이상일 때만 (하나면 순서가 없음)
   const base = c => String(c || "").split(/\s/)[0].split("/").pop();
   const GA = live ? (net.gnb || []) : [], vconf = base((v.gnb || {}).conf);
   // 돌고 있는 gNB 중 이 구성도의 conf로 뜬 것. 구성도가 하나뿐이면 conf 이름이 달라도(사본 등) 그 gNB
-  const G = live ? (GA.find(g => g.conf && g.conf === vconf) || (only ? GA[0] : null) || null) : null;
+  let G = live ? (GA.find(g => g.conf && g.conf === vconf) || (only ? GA[0] : null) || null) : null;
+  // 같은 gNB conf를 쓰는 다른 변형이 있으면(n4·n4e처럼 gNB 옵션·UE만 다름) conf 이름만으로는 어느 변형의 gNB인지 모름 → 돌고 있는 UE의 conf로 가림
+  //   UE가 아직 안 떴으면 판단 보류(회색, "어느 변형인지 UE가 뜨면 표시"). UE conf까지 같으면 가릴 수 없어 예전처럼 둘 다 실행 중으로 둠
+  let amb = false;
+  const sib = (sibs || []).filter(o => o.id !== v.id && base((o.gnb || {}).conf) === vconf);
+  if (G && !only && sib.length) {
+    const myU = new Set(ues.map(u => base(u.conf))), runU = (net.ue || []).map(x => x.conf).filter(Boolean);
+    if (!runU.length) { G = null; amb = true; }
+    else if (!runU.some(c => myU.has(c))) G = null;
+  }
   // 같은 회차에 구성도가 여럿이고 이 구성도의 gNB가 지금 안 돌면 UE도 이 구성도 것이 아님 (UE conf가 같아도)
   const mine = only || !!G;
   // 꺼진 것: 이번 회차 로그 끝으로 정상 종료(스크립트가 SIGINT로 끔)와 비정상 종료(assertion·segfault 등)를 가름.
@@ -1207,7 +1217,7 @@ function diagram(v, net, only) {   // net: 실행 중일 때 서버가 준 gNB·
   const wrapT = (s, n) => { const out = []; let l = ""; for (const w of String(s || "").split(" ")) { if ((l + " " + w).length > n && l) { out.push(l); l = w; } else l = l ? l + " " + w : w; } if (l) out.push(l); return out; };
   const T = (x, y, s, cls, anc) => `<text x="${x}" y="${y}" class="${cls}"${anc ? ` text-anchor="${anc}"` : ""}>${esc(s)}</text>`;
   const gn = wrapT(v.gnb.note, 30).slice(0, 4);
-  const gnet = !live ? [] : G ? [[`rfsim :${G.rfsim_port || 4043}`, ...(G.t_port ? [`T :${G.t_port}`] : [])], ...(G.ng ? [[`N2·N3 ${G.ng}`]] : []), ...(G.amf ? [[`AMF ${G.amf}`]] : [])] : [((t) => t.length > 34 ? t.slice(0, 33) + "…" : t)(offTxt(exitOf("gnb"), "gNB"))];
+  const gnet = !live ? [] : G ? [[`rfsim :${G.rfsim_port || 4043}`, ...(G.t_port ? [`T :${G.t_port}`] : [])], ...(G.ng ? [[`N2·N3 ${G.ng}`]] : []), ...(G.amf ? [[`AMF ${G.amf}`]] : [])] : [((t) => t.length > 34 ? t.slice(0, 33) + "…" : t)(amb ? "gNB 실행 중 · 어느 변형인지 UE가 뜨면 표시" : offTxt(exitOf("gnb"), "gNB"))];
   const gH = 52 + gn.length * 15 + gnet.length * (G ? 18 : 15);
   const H = Math.max(gH + 8, ues.length ? ues.length * (uH + gap) : 90) + 6;
   const cp = v.gnb.copy ? ' stroke-dasharray="5 4"' : "";
@@ -1218,7 +1228,7 @@ function diagram(v, net, only) {   // net: 실행 중일 때 서버가 준 gNB·
     .cht{font:600 11px var(--mono);fill:var(--pass)} .chtx{fill:var(--ink3);font-weight:400} .ac{fill:var(--accent)} .uc{fill:var(--ue)} .nc{fill:var(--check)}</style>`;
   s += `<rect x="2" y="2" width="${gW}" height="${gH}" rx="7" class="bx bg"${cp}/>` + T(12, 22, "gNB", "h") + T(12, 40, v.gnb.conf, "mm")
     + gn.map((l, i) => T(12, 58 + i * 15, l, "s")).join("")
-    + gnet.map((l, i) => G ? chips(12, 60 + gn.length * 15 + i * 18, l) : T(12, 58 + (gn.length + i) * 15, l, (exitOf("gnb") || {}).abnormal ? "mm bad" : "mm")).join("") + (live ? dot(gW - 12, 16, !!G, "gNB", G ? null : exitOf("gnb")) : "");
+    + gnet.map((l, i) => G ? chips(12, 60 + gn.length * 15 + i * 18, l) : T(12, 58 + (gn.length + i) * 15, l, (exitOf("gnb") || {}).abnormal ? "mm bad" : "mm")).join("") + (live ? (amb ? `<circle cx="${gW - 12}" cy="16" r="5.5" fill="var(--ink3)" opacity=".55"><title>gNB 실행 중 (같은 conf를 쓰는 ${esc(sib.map(o => o.id).join("·"))}와 구별: UE가 뜨면 표시)</title></circle>` : dot(gW - 12, 16, !!G, "gNB", G ? null : exitOf("gnb"))) : "");
   if (!ues.length) {
     const bx = uX, by = 6;
     [12, 22, 32].forEach((r, i) => s += `<path d="M${gW + 10} ${30 - r} A ${r} ${r} 0 0 1 ${gW + 10} ${30 + r}" class="lk" opacity="${1 - i * .25}"/>`);
