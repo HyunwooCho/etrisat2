@@ -2209,9 +2209,17 @@ def epoch_truth():
         X, _ = at(tau)
         RES.append(math.dist(P, X)); C.append(tau - F / 100)
     if not C: return dict(nlog=len(TR), n=0)
+    # 몇 개뿐인 동떨어진 값(다른 값들과 0.5 s 넘게)은 뺌: rfsim 채널 모델 첫 갱신 값처럼 궤도 위 다른 시각의 위치 (w49에서 ~124 s)
+    #   '궤도 정합'이 같은 값을 "채널 모델 첫 갱신 값 이상"으로 빼는 것과 맞춤. 많으면(3개·1% 넘게) 실제 문제로 보고 그대로 둠
+    cmed = sorted(C)[len(C) // 2]
+    out_ = [i for i, c in enumerate(C) if abs(c - cmed) >= 0.5]
+    drop = []
+    if out_ and len(out_) <= max(3, len(C) // 100):
+        drop = [round(C[i] - cmed, 1) for i in out_]
+        C = [c for i, c in enumerate(C) if i not in out_]; RES = [r for i, r in enumerate(RES) if i not in out_]
     Cs = sorted(C)
     return dict(nlog=len(TR), n=len(C), spread_ms=(Cs[-1] - Cs[0]) * 1000, res_max_m=max(RES),
-                res_med_m=sorted(RES)[len(RES) // 2], c_med_s=Cs[len(Cs) // 2])
+                res_med_m=sorted(RES)[len(RES) // 2], c_med_s=Cs[len(Cs) // 2], drop=drop)
 try: etruth = epoch_truth()
 except Exception as e_: etruth = dict(error=str(e_))
 json.dump(dict(sib19=s19, si_sched=si_sched, sib1_valuetag={k: v for k, v in sib1_vt.items()}, decode_err=dec_err, prnti=prnti, epoch_seg=seg,
@@ -4170,19 +4178,19 @@ def rlc_arq_svg():
         x0 = x - w - 10 if side == "s" else x + 10
         return (f'<rect x="{x0}" y="{y}" width="{w}" height="{h}" rx="4" style="fill:{f};stroke:{st};stroke-width:1.1"/>'
                 + "".join(T(x0 + w / 2, y + 16 + 15 * i, t, c=ink if k != "bad" else bad, sz=11.5) for i, t in enumerate(lines)))
-    g = [T(XS, 18, "보내는 RLC", w=700, sz=13), T(XR, 18, "받는 RLC", w=700, sz=13),
+    g = [T(XS, 18, "gNB RLC (하향 송신)", w=700, sz=13), T(XR, 18, "UE RLC (하향 수신)", w=700, sz=13),
          f'<line x1="{XS}" y1="26" x2="{XS}" y2="{H - 8}" style="stroke:{ink};stroke-width:1.4"/>',
          f'<line x1="{XR}" y1="26" x2="{XR}" y2="{H - 8}" style="stroke:{ink};stroke-width:1.4"/>',
          # ① 보냄
          ar(XS, 50, XR, 66, acc, "PDU SN 5"),
-         ar(XS, 92, XR - 70, 104, acc, "PDU SN 6", "PUSCH에서 사라짐", dash=True, cross=True),
+         ar(XS, 92, XR - 70, 104, acc, "PDU SN 6", "UE RLC가 버림 (n8f 손실 주입)", dash=True, cross=True),
          ar(XS, 144, XR, 160, acc, "PDU SN 7 (poll 켬)"),
          note(XS, 128, 210, ["규칙에 따라 poll을 켬 (예: 버퍼의", "마지막 PDU) · SN 6 손실은 모름", "→ t-PollRetransmit 시작"], "s", "t"),
          # ② 받는 쪽이 빠진 번호를 알아챔
          note(XR, 166, 210, ["SN 5 다음에 SN 7 → SN 6이 빔", "t-Reassembly 시작", "(늦게 올 수도 있어 잠시 기다림)"], "r", "t"),
          note(XR, 226, 210, ["poll을 받았거나 t-Reassembly 끝", "→ STATUS 보냄 (t-StatusProhibit", "동안은 연달아 못 보냄)"], "r", "t"),
          # ③ STATUS
-         ar(XR, 292, XS, 310, up, "STATUS: SN 7까지 받음, SN 6 빠짐 (NACK)"),
+         ar(XR, 292, XS, 310, up, "STATUS: SN 7까지 받음, SN 6 빠짐 (NACK)", "상향 PUSCH로 감 · NT-17 결함이 끼어드는 곳"),
          note(XS, 312, 210, ["SN 6 다시 보냄", "RETX_COUNT: 처음 다시 보낼 때 0, 그 뒤 +1"], "s", "n"),
          ar(XS, 356, XR, 372, acc, "PDU SN 6 재전송"),
          # ④ 판단
@@ -4263,9 +4271,9 @@ NT17_RULE = [
         dict(svg=rlf_flow_svg()),
         "곧 SRB1을 못 보냈다는 것은 연결을 유지하는 데 필요한 제어 메시지가 전달되지 못해 연결이 끊겼다는 뜻"])]
 NT18_RULE = [dict(title="이 TC가 보는 것", lines=[
-    "설정: 하향(DL) HARQ 피드백 끄기 (n3c, NT-17과 같은 회차)",
-    "확인: HARQ 재전송 없이 생긴 손실을 RLC AM 재전송(ARQ)이 메우는가",
-    "그 결과 연결과 처리율이 유지되는가"]),
+    "설정 (n8f): 하향(DL) HARQ 피드백 끄기 + UE RLC가 받은 하향 PDU 일부를 일부러 버림 (OAI_TEST_RLC_RX_DROP). 비교 n8r: 피드백 켜고 같은 버림",
+    "확인: HARQ로는 되살릴 수 없는 하향 손실을 RLC AM 재전송(ARQ)이 메우는가 → 손실 1% 미만, 순서 뒤바뀜 0",
+    "그 결과 연결이 유지되는가: RLC STATUS·SRB1은 상향(PUSCH)으로 가므로 상향 HARQ 결함(NT-17)이 있으면 여기서 끊길 수 있음"]),
     dict(title="HARQ 대신 RLC가 복구하는 흐름", lines=[
     dict(svg=rlc_arq_svg()),
     "poll: RLC AM PDU 머리의 1비트, 켜면 \"STATUS 보고를 보내 달라\"는 요청. 보내는 쪽이 규칙에 따라 가끔 켬 "
@@ -5521,7 +5529,9 @@ def nt02_rows(x, dur, ep_n, ep_d, fields, val_ok, on_orbit, v_ok, tac0, rad, spd
         ok_et = et["spread_ms"] < 1.0 and et["res_max_m"] < 5.0
         rows_.append(crow(mk(ok_et), "epoch–위치 시각 정합 (rfsim 궤도 대조)",
                           f"SIB19 {et['n']}개를 rfsim 궤도 로그 {et['nlog']}줄(1초 간격 실제 위성 위치)과 대조"
-                          f"\n위치 오차 최대 {et['res_max_m']:.1f} m, epoch 기준 시각 차이 흩어짐 {et['spread_ms']:.2f} ms",
+                          f"\n위치 오차 최대 {et['res_max_m']:.1f} m, epoch 기준 시각 차이 흩어짐 {et['spread_ms']:.2f} ms"
+                          + (f"\n판정에서 뺀 값 [rfsim 한계]: {len(et['drop'])}개, 다른 값들과 {', '.join(f'{d:+.1f}' for d in et['drop'])} s 차이"
+                             " (궤도 위 다른 시각의 위치: 위 '궤도 정합'의 '채널 모델 첫 갱신 값'과 같은 원인)" if et.get("drop") else ""),
                           "– (rfsim 위성 모델 궤도가 기준값)", et_exp, ph="n1"))
     if not ks:
         rows_.append(crow("△", "Koffset (선택)", "디코딩 없음", ncf("cellSpecificKoffset_r17"), f"{K_RFSIM}\n(NOTE) SIB19에 Koffset이 없으면 UE는 0으로 봄 (38.331)", ph="n1"))
@@ -6763,6 +6773,20 @@ if c3c and c3c.get("attach_ok") == "1":
     ul_hi = (dlv3 is not None and dlv3 < 0.8 and (dlva is None or dlv3 < dlva - 0.1)) if dlv3 is not None else \
             (bool(ulmx) and ulmx[1] >= 8 and snr_m is not None and snr_m < 25)
     dlv_txt = (f"; UL 전달률(gNB 수신/UE 생성) n3c {dlv3:.0%}" + (f" · n3a {dlva:.0%}" if dlva is not None else "")) if dlv3 is not None else ""
+    # 상향 손실의 직접 증거: TCP UL 처리율 (iperf 받는 쪽 값: gNB MAC 통계·UE 캡처와 무관)
+    #   disable_harq이면 gNB가 handle_nr_ul_harq에서 PUSCH 결과를 보지 않아 ulsch_errors·DTX가 늘 0 → MAC 통계로는 손실이 안 보임
+    tu3, tua = thr("n3c", "tcp_ul"), thr("n3a", "tcp_ul")
+    tratio = (tu3[0] / tua[0]) if tu3 and tua and tua[0] else None
+    tcp_bad = tratio is not None and tratio < 0.5
+    def udp_rx(tag):   # UDP UL 받는 쪽 값 (iperf가 sum_received를 줄 때만; sum은 보내는 쪽이라 손실이 안 보임)
+        try:
+            e = json.loads(rd(f"data_{tag}_udp_ul.json"))["end"]; r_ = e.get("sum_received")
+            return (r_["bits_per_second"] / 1e6, (e.get("sum_sent") or e.get("sum") or {}).get("bits_per_second", 0) / 1e6) if r_ else None
+        except Exception: return None
+    uu3 = udp_rx("n3c")
+    if dlv3 is None and tratio is not None:   # 캡처 전달률이 무효·없음 → TCP 비율로 상향 손실 판단
+        ul_hi = tcp_bad
+        dlv_txt = f"; TCP UL n3c {tu3[0]:.2f} Mbps (TCP 재전송 {tu3[1]}) · n3a {tua[0]:.2f} Mbps → {tratio:.0%}"
     fb = cfg.get("n3c_fbdis", "")
     dl_rtx = sum(dl3[1:]) if dl3 else None; ul_rtx = sum(ul3[1:]) if ul3 else None
     ue_ab = c3c.get("ue_exit", "") not in ("", "-")
@@ -6776,6 +6800,7 @@ if c3c and c3c.get("attach_ok") == "1":
     mcs_hi = bool(ulmx) and um_a_max is not None and ulmx[0] > um_a_max      # 피드백 켠 n3a보다 높이 오름
     med_c = (lambda v: f"{st.median(v):g}" if v else "?")([m for m, _ in um3]); med_a = (lambda v: f"{st.median(v):g}" if v else "?")([m for m, _ in um_a])
     dlv_bad = dlv3 is not None and dlv3 < 0.8 and (dlva is None or dlv3 < dlva - 0.1)
+    loss_bad = dlv_bad or tcp_bad
     pc = lambda v: f"{v * 100:.0f}%" if v is not None else "?"
     rows17 = [
         crow(mk(bool(fb)), "RRC의 HARQ 피드백 비활성 구성",
@@ -6796,12 +6821,23 @@ if c3c and c3c.get("attach_ok") == "1":
              "n3a(피드백 켬)와 같은 부하",
              "PUSCH 복호에 실패하면 gNB가 MCS를 낮추고 재전송을 시켜, SNR이 받쳐 주는 MCS 근처에 머묾 (하향 피드백을 꺼도 n3a처럼)", ph="n3",
              brief=(f"UL MCS {ulmx[0]}까지 과상승 (n3a {um_a_max})" if mcs_hi and ul_hi else "상향 링크 adaptation 정상") if ulmx else "UL MCS 통계 없음"),
-        crow(("✗" if dlv_bad else "✓") if dlv3 is not None else ("–" if dlv_raw[0] is not None else "△"), "상향 데이터 전달률",
+        (crow("✗" if tcp_bad else "✓", "상향 데이터 전달 (TCP UL)",
+             f"TCP UL 받음 n3c {tu3[0]:.2f} Mbps (TCP 재전송 {tu3[1]}) · n3a {tua[0]:.2f} Mbps (재전송 {tua[1]}) → n3c/n3a {tratio:.0%}"
+             + (f"\nUDP UL 받음 n3c {uu3[0]:.2f} / 보냄 {uu3[1]:.2f} Mbps" if uu3 else "")
+             + (f"\n참고: UE 캡처 기반 전달률 n3c {pc(dlv3)} · n3a {pc(dlva)}" if dlv3 is not None else
+                (f"\n참고: UE 캡처 기반 전달률은 측정 무효 (n3c {pc(dlv_raw[0])} · n3a {pc(dlv_raw[1])})" if dlv_raw[0] is not None else "")),
+             "TCP UL (n3a와 같은 부하)",
+             "n3a(피드백 켬)와 비슷하게 전달: TCP UL 처리율이 n3a의 절반 이상"
+             "\n(NOTE) iperf 받는 쪽 값이라 gNB MAC 통계·UE 캡처와 상관없음. disable_harq이면 MAC의 ulsch_errors·DTX는 세지 않아 손실이 있어도 0으로 보임"
+             "\n(NOTE) 낮은 원인은 PUSCH 실패(재전송 없이 사라짐)만이 아닐 수 있음: 상향 grant를 제때 못 주면(gNB 통계 CCE fail) 처리율이 떨어지고 TCP 재전송도 늘어남 → n3a와 함께 볼 것",
+             ph="n3", brief=f"TCP UL n3c {tu3[0]:.2f} Mbps (n3a의 {tratio:.0%})")
+         if tratio is not None else
+         crow(("✗" if dlv_bad else "✓") if dlv3 is not None else ("–" if dlv_raw[0] is not None else "△"), "상향 데이터 전달률",
              f"UL 전달률 n3c {pc(dlv3)} (cf. n3a {pc(dlva)})\n전달률 = gNB가 받은 상향 데이터 ÷ UE가 보낸 상향 데이터" if dlv3 is not None else
              (f"측정 무효: n3c {pc(dlv_raw[0])} · n3a {pc(dlv_raw[1])}\n100%를 넘는 값이 있어 UE 쪽 캡처(ue_*_mac.pcap)가 일부만 기록된 것으로 보임 → 같은 방식의 n3c 값도 믿을 수 없어 판정에 쓰지 않음"
               if dlv_raw[0] is not None else "측정 없음 (obs/ul_delivery.json)"),
              "UDP UL 고정 송신", "n3a(피드백 켬)와 비슷하게 거의 다 전달 (PUSCH가 조용히 사라지지 않음)", ph="n3",
-             brief=(f"UL 전달률 {pc(dlv3)} (n3a {pc(dlva)})" if dlv3 is not None else ("UL 전달률 측정 무효 (UE 캡처 누락)" if dlv_raw[0] is not None else "UL 전달률 측정 없음"))),
+             brief=(f"UL 전달률 {pc(dlv3)} (n3a {pc(dlva)})" if dlv3 is not None else ("UL 전달률 측정 무효 (UE 캡처 누락)" if dlv_raw[0] is not None else "UL 전달률 측정 없음")))),
         crow("✗" if (rlcmax or reest or ue_ab) else "✓", "부하 중 연결 유지",
              ((f"연결 끊김: RLC 최대 재전송 도달 {rlcmax}회" + (f" ({', '.join(f'{k} {v}회' for k, v in rlcwho.items())})" if rlcwho else "")
                + f" → 무선 링크 실패(RLF) → RRC 재수립 {reest}회") if (rlcmax or reest) else "연결 유지 (RLF·재수립 0회)")
@@ -6810,11 +6846,13 @@ if c3c and c3c.get("attach_ok") == "1":
              "부하가 끝날 때까지 연결이 끊기지 않음"
              + (("\n(NOTE) 원인: " + (f"SNR {snr_m:.1f} dB로는 복호할 수 없는 MCS {ulmx[0]}로 계속 보내 " if ulmx and snr_m is not None else "")
                  + "PUSCH가 복호에 실패했고, gNB가 실패를 무시해 재전송도 없이 상향 데이터가 사라짐" + (f"(UL 전달률 {pc(dlv3)})" if dlv3 is not None else "")
-                 + ". 그 안의 RRC 제어 메시지(SRB1)를 RLC가 최대 재전송까지 다시 보내도 끝내 전달하지 못함") if (mcs_hi or dlv_bad) and (rlcmax or reest) else "")
+                 + ". 그 안의 RRC 제어 메시지(SRB1)를 RLC가 최대 재전송까지 다시 보내도 끝내 전달하지 못함") if (mcs_hi or loss_bad) and (rlcmax or reest) else "")
+             + ("\n(NOTE) 연결은 유지되나 상향 전달이 n3a보다 크게 낮음 (위 '상향 데이터 전달'): RLF까지 가지 않았을 뿐 상향 결함은 그대로" if loss_bad and not (rlcmax or reest) else "")
              + ("\n(NOTE) 재수립하면 UE는 피드백 끄기 설정을 버리고 HARQ 피드백을 다시 켬(38.331 5.3.7.2): 재수립 뒤 구간은 피드백이 켜진 채로 동작한 결과" if reest else ""),
              ph="n3", brief=(f"부하 중 연결 끊김 (RLF {max(rlcmax, reest)}회)" if (rlcmax or reest) else ("UE 중단" if ue_ab else "부하 중 연결 유지"))),
         crow("–", "참고: gNB 상향 HARQ 재전송 통계", f"{ul_rtx if ul_rtx is not None else '?'}건 (ulsch_rounds {'/'.join(map(str, ul3)) if ul3 else '?'})", "–",
-             "(NOTE) OAI는 disable_harq이면 상향 HARQ 처리(handle_nr_ul_harq)를 건너뛰어 실패가 통계에 잡히지 않음 → 그래서 0", ph="n3",
+             "(NOTE) OAI는 disable_harq이면 상향 HARQ 처리(handle_nr_ul_harq)를 건너뛰어 실패가 통계에 잡히지 않음 → 그래서 0"
+             "\n(NOTE) 같은 함수에서 세는 ulsch_errors·ulsch_DTX도 0으로 보임: 0은 '실패 없음'이 아니라 '세지 않음' (손실은 위 TCP UL로 확인)", ph="n3",
              brief="상향 HARQ 재전송 통계 (참고)")]
     rows17 += nt17_extra()
     mk17 = {t["mark"] for t in rows17}
@@ -6889,6 +6927,11 @@ if c3c and c3c.get("attach_ok") == "1":
                        "gnb_ntn_noharq.conf (상향 HARQ도 꺼짐)", "피드백을 끈 구성에서도 RLF 없이 연결 유지"
                        "\n(NOTE) disable_harq가 상향 HARQ까지 꺼서 상향 손실을 RLC만 메워야 함 → NT-17 수정 뒤 재시험", ph="n8",
                        brief="상향 결함(NT-17)으로 RLF"))
+        else:   # RLF 없음: 연결 유지도 행으로 보여 줌 (상향 결함은 NT-17에 그대로 있으나 이 실행에서는 최대 재전송까지 가지 않음)
+            rows18.append(crow("✓", "연결 유지 (n8f)", "RLC 최대 재전송·RRC 재수립 0회",
+                       "gnb_ntn_noharq.conf (상향 HARQ 처리도 생략됨, NT-17)", "피드백을 끈 구성에서도 RLF 없이 연결 유지"
+                       "\n(NOTE) 상향 HARQ 결함(NT-17)은 코드에 그대로: 상향으로 가는 STATUS·SRB1이 사라져도 이번 실행에서는 RLC 재전송이 최대치 전에 메움", ph="n8",
+                       brief="n8f 연결 유지"))
         if n8r_: rows18.append(crow("–", "참고: 피드백 켠 같은 시험 (n8r)", f"버린 PDU {n8r_.get('drops')}개, 손실 {n8r_.get('lost_pct')}%, 순서 뒤바뀜 {n8r_.get('out_of_order')}", "gnb_ntn.conf", "–", ph="n8", brief="피드백 켠 대조 (참고)"))
         if rlcmax: rows18.append(crow("–", "참고: n3c 부하 시험", f"RLC 최대 재전송 {rlcmax}회 → RLF (원인 NT-17: UL MCS 과상승, RLC 위임과 별개)", "–", "–", ph="n3", brief="n3c RLF는 NT-17 결함 (참고)"))
         res18 = ("Pass" if ok18 else ("Partial" if dl_ok else "Fail")) if drp else "확인 필요"
@@ -6947,7 +6990,8 @@ if c3c and c3c.get("attach_ok") == "1":
                     "\n채널이 나빠져도 MCS가 발산하지 않고, 피드백 없이도 정한 목표 오류율 안에서 데이터가 전달됨",
                     ph="n3", brief="피드백 없는 프로세스의 MCS·반복 정책 없음")]
     # 이 TC의 본래 주제(피드백 없는 DL 프로세스의 MCS·반복 정책)는 기능이 없어 신규 구현 → ADD. UL 링크 adaptation 수정은 NT-17(MODIFY)
-    put(37, "Fail" if ul_hi else "확인 필요", "ADD" if ul_hi else "", rows37, f"{RUN}: gnb_n3c.log, nt_code_scan.md (NT-37)",
+    # 본래 주제(정책·구현 없음)가 늘 ✗ → n3c RLF 여부와 상관없이 Fail(ADD). UL MCS→RLF 행은 근거로만 (w49는 RLF 없음)
+    put(37, "Fail", "ADD", rows37, f"{RUN}: gnb_n3c.log, nt_code_scan.md (NT-37)",
         "피드백이 꺼진 DL 프로세스의 MCS 정책(고정값·상한)과 반복 계수를 설계 문서로 정의 → 구현 (ADD: 프로세스별 정책, PDSCH 반복)"
         "; 임시: MACRLCs dl_min_mcs = dl_max_mcs로 MCS 고정 가능 (CONFIG, 단 피드백을 켠 프로세스에도 일괄 적용)"
         "; UL 링크 adaptation 유지는 NT-17 수정으로 해결")
