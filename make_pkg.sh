@@ -19,7 +19,7 @@ NAME=etrisat2_$VER
 # ---- 넣을 파일 (ROOT 기준). 없으면 멈춤(필수) / 있으면 넣음(선택) ----
 REQ=(
   run.sh README.md
-  common/lib.sh common/oai_hooks.sh common/hook_meta.py common/fix_tool.py
+  common/lib.sh common/oai_hooks.sh common/hook_meta.py common/fix_tool.py common/fix_port_conflict.py
   cn5g/docker-compose.yaml cn5g/conf/basic_nrf_config.yaml cn5g/database/oai_db2.sql cn5g/healthscripts/mysql-healthcheck2.sh
   test/test_web.py test/test_web.html test/test_dashboard.html test/tc_catalog.json
   test/art/etri.svg test/art/setup.svg test/art/tenace.png
