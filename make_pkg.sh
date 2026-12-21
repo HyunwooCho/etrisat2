@@ -34,7 +34,7 @@ OPT=(
   baseline/bl_hooks.sh baseline/gnb_awgn.conf
   ntn/ue_ntn_poserr.conf
 )
-GLOBS=( ntn/ntn_*.patch redcap/rc_*.patch rc_ntn/rn_*.patch baseline/bl_*.patch )   # 훅·수정 패치     # 훅 patch (그룹 폴더의 <그룹>_*.patch 전부)
+GLOBS=( ntn/ntn_*.patch redcap/rc_*.patch rc_ntn/rn_*.patch baseline/bl_*.patch )   # 훅·수정 패치 (그룹 폴더의 <그룹>_*.patch 전부)
 MUST_HOOKS=( ntn/ntn_rfsimorbit.patch )                             # RN-06 r3에 필요 — 빠지면 멈춤
 # 묶음에 들어가면 안 되는 것 (경로에 이 글자가 있으면 멈춤)
 DENY='(^|/)runs/|/\.test_web/|__pycache__|\.tshark_cache|bl_smc_check\.py|(^|/)[^/]*\.env$|\.tar\.gz$|^(logs|spec|en3|conf)/|/art/unused/|/\.port_(work|backup)/|\.ported$'
@@ -64,8 +64,8 @@ for f in "${files[@]}"; do [[ $f == *.sh || $f == test/test_web.py ]] && [[ ! -x
 
 echo "== 넣는 파일 ${#files[@]}개"; for f in "${files[@]}"; do printf '  %-48s %8s\n' "$f" "$(stat -c %s "$f")"; done
 echo "== 빼는 것 (참고)"
-find . \( -name runs -o -name __pycache__ -o -name .tshark_cache -o -name .test_web \) -prune -printf '  %P/ (폴더째)\n' | sort
-find . \( -name runs -o -name __pycache__ -o -name .tshark_cache -o -name .test_web \) -prune -o -type f -printf '%P\n' \
+find . \( -name .git -o -name runs -o -name __pycache__ -o -name .tshark_cache -o -name .test_web \) -prune -printf '  %P/ (폴더째)\n' | sort
+find . \( -name .git -o -name runs -o -name __pycache__ -o -name .tshark_cache -o -name .test_web \) -prune -o -type f -printf '%P\n' \
   | grep -vxF -f <(printf '%s\n' "${files[@]}") | sort | sed 's/^/  /' || true
 (( DRY )) && exit 0
 
@@ -95,5 +95,5 @@ leak=$(grep -rIln -e "/home/${SUDO_USER:-${USER:-$(id -un)}}" -e "$(hostname)" "
 [[ -n $leak ]] && { echo "[경고] 이 기계 경로·호스트 이름이 들어 있는 파일:"; echo "$leak" | sed "s#^$D/#  #"; }
 
 (cd "$D" && find . -type f ! -name .MANIFEST.sha256 -printf '%P\n' | sort | xargs -d '\n' sha256sum) >"$D/.MANIFEST.sha256"
-tar -C "$TMP" -czf "$OUT" "$NAME"
+tar --owner=0 --group=0 --numeric-owner -C "$TMP" -czf "$OUT" "$NAME"
 echo "== 묶음 ($NAME): $OUT ($(du -h "$OUT" | cut -f1), 파일 $(tar -tzf "$OUT" | grep -vc '/$'))"
