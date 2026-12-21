@@ -1,124 +1,20 @@
 # ETRISat2 — OAI 5G NR L2/L3 기능 시험 묶음 (rfsim)
 
 <!-- results:start -->
-## 최근 시험 결과 — 2026.w51
+## 최근 시험 결과 — 2026.w52
 
-_갱신 2026-12-17 · 그룹별 가장 최근 실행 · 전체 대시보드: `test/test_dashboard.html`에서 `results/<그룹>_dash.json` 열기_
+_갱신 2026-12-21 · 그룹별 가장 최근 실행 · **그룹 이름을 누르면** TC별 결과 대시보드(GitHub Pages)_
 
+<b>그룹</b> BL 베이스라인 · RC RedCap · NT NTN · RN RedCap×NTN<br>
 <b>결과</b> 🟢 Pass · 🟡 Partial · 🔴 Fail · 🔵 확인 필요 · ⚪ 미시행 (Blocked · N-A · 미시험)
 
 <table>
 <tr><th width="84" align="center" nowrap>그⁠룹</th><th width="275" align="center" nowrap>실⁠행</th><th width="334" align="center" nowrap>시⁠험⁠ ⁠소⁠스</th><th width="60" align="center" nowrap>🟢</th><th width="60" align="center" nowrap>🟡</th><th width="60" align="center" nowrap>🔴</th><th width="60" align="center" nowrap>🔵</th><th width="60" align="center" nowrap>⚪</th></tr>
-<tr><td nowrap><b>B⁠L</b></td><td nowrap>2⁠0⁠2⁠6⁠.⁠1⁠2⁠.⁠1⁠0⁠.⁠ ⁠1⁠8⁠시⁠0⁠8⁠분</td><td nowrap>1⁠1⁠4⁠3⁠f⁠7⁠5⁠0⁠0⁠e⁠ ⁠수⁠정⁠ ⁠파⁠일⁠ ⁠0⁠개</td><td align="center">9</td><td align="center">1</td><td align="center"></td><td align="center"></td><td align="center"></td></tr>
-<tr><td nowrap><b>R⁠C</b></td><td nowrap>2⁠0⁠2⁠6⁠.⁠1⁠2⁠.⁠1⁠1⁠.⁠ ⁠1⁠3⁠시⁠4⁠9⁠분</td><td nowrap>1⁠1⁠4⁠3⁠f⁠7⁠5⁠0⁠0⁠e⁠ ⁠수⁠정⁠ ⁠파⁠일⁠ ⁠8⁠개</td><td align="center">8</td><td align="center">1</td><td align="center">3</td><td align="center"></td><td align="center">5</td></tr>
-<tr><td nowrap><b>N⁠T</b></td><td nowrap>2⁠0⁠2⁠6⁠.⁠1⁠2⁠.⁠1⁠5⁠.⁠ ⁠1⁠4⁠시⁠4⁠0⁠분</td><td nowrap>1⁠1⁠4⁠3⁠f⁠7⁠5⁠0⁠0⁠e⁠ ⁠수⁠정⁠ ⁠파⁠일⁠ ⁠1⁠8⁠개</td><td align="center">22</td><td align="center">2</td><td align="center">10</td><td align="center">1</td><td align="center">3</td></tr>
-<tr><td nowrap><b>R⁠N</b></td><td nowrap>2⁠0⁠2⁠6⁠.⁠1⁠2⁠.⁠1⁠4⁠.⁠ ⁠1⁠6⁠시⁠4⁠1⁠분</td><td nowrap>2⁠0⁠2⁠6⁠.⁠w⁠3⁠7</td><td align="center">7</td><td align="center"></td><td align="center">1</td><td align="center"></td><td align="center"></td></tr>
+<tr><td nowrap><a href="https://hyunwoocho.github.io/etrisat2/test/test_dashboard.html?data=../results/bl_dash.json&amp;name=bl_20261210_180846"><b>B⁠L</b></a></td><td nowrap>2⁠0⁠2⁠6⁠.⁠1⁠2⁠.⁠1⁠0⁠.⁠ ⁠1⁠8⁠시⁠0⁠8⁠분</td><td nowrap>1⁠1⁠4⁠3⁠f⁠7⁠5⁠0⁠0⁠e⁠ ⁠수⁠정⁠ ⁠파⁠일⁠ ⁠0⁠개</td><td align="center">9</td><td align="center">1</td><td align="center"></td><td align="center"></td><td align="center"></td></tr>
+<tr><td nowrap><a href="https://hyunwoocho.github.io/etrisat2/test/test_dashboard.html?data=../results/rc_dash.json&amp;name=rc_20261211_134922"><b>R⁠C</b></a></td><td nowrap>2⁠0⁠2⁠6⁠.⁠1⁠2⁠.⁠1⁠1⁠.⁠ ⁠1⁠3⁠시⁠4⁠9⁠분</td><td nowrap>1⁠1⁠4⁠3⁠f⁠7⁠5⁠0⁠0⁠e⁠ ⁠수⁠정⁠ ⁠파⁠일⁠ ⁠8⁠개</td><td align="center">8</td><td align="center">1</td><td align="center">3</td><td align="center"></td><td align="center">5</td></tr>
+<tr><td nowrap><a href="https://hyunwoocho.github.io/etrisat2/test/test_dashboard.html?data=../results/nt_dash.json&amp;name=nt_20261215_144047"><b>N⁠T</b></a></td><td nowrap>2⁠0⁠2⁠6⁠.⁠1⁠2⁠.⁠1⁠5⁠.⁠ ⁠1⁠4⁠시⁠4⁠0⁠분</td><td nowrap>1⁠1⁠4⁠3⁠f⁠7⁠5⁠0⁠0⁠e⁠ ⁠수⁠정⁠ ⁠파⁠일⁠ ⁠1⁠8⁠개</td><td align="center">22</td><td align="center">2</td><td align="center">10</td><td align="center">1</td><td align="center">3</td></tr>
+<tr><td nowrap><a href="https://hyunwoocho.github.io/etrisat2/test/test_dashboard.html?data=../results/rn_dash.json&amp;name=rn_20261214_164142"><b>R⁠N</b></a></td><td nowrap>2⁠0⁠2⁠6⁠.⁠1⁠2⁠.⁠1⁠4⁠.⁠ ⁠1⁠6⁠시⁠4⁠1⁠분</td><td nowrap>2⁠0⁠2⁠6⁠.⁠w⁠3⁠7</td><td align="center">7</td><td align="center"></td><td align="center">1</td><td align="center"></td><td align="center"></td></tr>
 </table>
-
-<details><summary><b>BL</b> 베이스라인 항목별 (10개, 2026.12.10. 18시08분)</summary>
-
-<table>
-<tr><th width="106" align="center" nowrap>TC</th><th width="60" align="center" nowrap>결⁠과</th><th width="405" align="center" nowrap>시⁠험⁠ ⁠기⁠능</th><th align="center" nowrap>할⁠ ⁠일</th></tr>
-<tr><td nowrap>B⁠L⁠-⁠0⁠1</td><td align="center">🟢</td><td nowrap>S⁠S⁠B⁠ ⁠송⁠출⁠ ⁠및⁠ ⁠셀⁠ ⁠탐⁠색⁠·⁠동⁠기</td><td></td></tr>
-<tr><td nowrap>B⁠L⁠-⁠0⁠2</td><td align="center">🟢</td><td nowrap>S⁠I⁠B⁠1⁠ ⁠방⁠송⁠ ⁠및⁠ ⁠S⁠I⁠ ⁠스⁠케⁠줄⁠링</td><td></td></tr>
-<tr><td nowrap>B⁠L⁠-⁠0⁠3</td><td align="center">🟢</td><td nowrap>랜⁠덤⁠ ⁠액⁠세⁠스⁠ ⁠4⁠단⁠계⁠ ⁠절⁠차</td><td></td></tr>
-<tr><td nowrap>B⁠L⁠-⁠0⁠4</td><td align="center">🟢</td><td nowrap>R⁠R⁠C⁠ ⁠연⁠결⁠ ⁠수⁠립</td><td></td></tr>
-<tr><td nowrap>B⁠L⁠-⁠0⁠5</td><td align="center">🟢</td><td nowrap>보⁠안⁠ ⁠활⁠성⁠화⁠ ⁠절⁠차</td><td></td></tr>
-<tr><td nowrap>B⁠L⁠-⁠0⁠6</td><td align="center">🟡</td><td nowrap>U⁠E⁠ ⁠c⁠a⁠p⁠a⁠b⁠i⁠l⁠i⁠t⁠y⁠ ⁠조⁠회⁠ ⁠및⁠ ⁠반⁠영</td><td>gNB 코드: capability 조회 필터를 셀 band로 (​asn1_​msg.​c의 78 고정, rrc_​g​NB.​c에서 셀 band 전달)</td></tr>
-<tr><td nowrap>B⁠L⁠-⁠0⁠7</td><td align="center">🟢</td><td nowrap>D⁠R⁠B⁠ ⁠설⁠정⁠ ⁠및⁠ ⁠R⁠R⁠C⁠R⁠e⁠c⁠o⁠n⁠f⁠i⁠g⁠u⁠r⁠a⁠t⁠i⁠o⁠n</td><td></td></tr>
-<tr><td nowrap>B⁠L⁠-⁠0⁠8</td><td align="center">🟢</td><td nowrap>N⁠A⁠S⁠ ⁠R⁠e⁠g⁠i⁠s⁠t⁠r⁠a⁠t⁠i⁠o⁠n⁠ ⁠및⁠ ⁠P⁠D⁠U⁠ ⁠S⁠e⁠s⁠s⁠i⁠o⁠n⁠ ⁠수⁠립</td><td></td></tr>
-<tr><td nowrap>B⁠L⁠-⁠0⁠9</td><td align="center">🟢</td><td nowrap>상⁠·⁠하⁠향⁠ ⁠데⁠이⁠터⁠ ⁠전⁠달⁠ ⁠및⁠ ⁠L⁠2⁠ ⁠동⁠작</td><td></td></tr>
-<tr><td nowrap>B⁠L⁠-⁠1⁠0</td><td align="center">🟢</td><td nowrap>연⁠결⁠ ⁠해⁠제⁠ ⁠·⁠ ⁠상⁠태⁠ ⁠전⁠이⁠ ⁠·⁠ ⁠재⁠접⁠속</td><td></td></tr>
-</table>
-
-</details>
-
-<details><summary><b>RC</b> RedCap 항목별 (17개, 2026.12.11. 13시49분)</summary>
-
-<table>
-<tr><th width="106" align="center" nowrap>TC</th><th width="60" align="center" nowrap>결⁠과</th><th width="405" align="center" nowrap>시⁠험⁠ ⁠기⁠능</th><th align="center" nowrap>할⁠ ⁠일</th></tr>
-<tr><td nowrap>R⁠C⁠-⁠0⁠1</td><td align="center">🟡</td><td nowrap>S⁠I⁠B⁠1⁠ ⁠R⁠e⁠d⁠C⁠a⁠p⁠ ⁠I⁠E⁠ ⁠생⁠성</td><td>half​Duplex​Red​Cap​Allowed conf 파라미터와 SIB1 인코딩 추가</td></tr>
-<tr><td nowrap>R⁠C⁠-⁠0⁠1⁠_⁠1</td><td align="center">🟢</td><td nowrap>N⁠T⁠N⁠ ⁠미⁠설⁠정⁠ ⁠셀⁠의⁠ ⁠S⁠I⁠B⁠1⁠ ⁠정⁠합⁠성⁠ ⁠(⁠c⁠e⁠l⁠l⁠B⁠a⁠r⁠r⁠e⁠d⁠N⁠T⁠N⁠)</td><td></td></tr>
-<tr><td nowrap>R⁠C⁠-⁠0⁠2</td><td align="center">⚪</td><td nowrap>R⁠e⁠d⁠C⁠a⁠p⁠ ⁠전⁠용⁠ ⁠i⁠n⁠i⁠t⁠i⁠a⁠l⁠ ⁠D⁠L⁠ ⁠B⁠W⁠P</td><td></td></tr>
-<tr><td nowrap>R⁠C⁠-⁠0⁠3</td><td align="center">⚪</td><td nowrap>R⁠e⁠d⁠C⁠a⁠p⁠ ⁠전⁠용⁠ ⁠i⁠n⁠i⁠t⁠i⁠a⁠l⁠ ⁠U⁠L⁠ ⁠B⁠W⁠P</td><td></td></tr>
-<tr><td nowrap>R⁠C⁠-⁠0⁠4</td><td align="center">⚪</td><td nowrap>N⁠C⁠D⁠-⁠S⁠S⁠B⁠ ⁠구⁠성⁠ ⁠및⁠ ⁠송⁠출</td><td></td></tr>
-<tr><td nowrap>R⁠C⁠-⁠0⁠5</td><td align="center">🔴</td><td nowrap>R⁠e⁠d⁠C⁠a⁠p⁠ ⁠c⁠e⁠l⁠l⁠ ⁠b⁠a⁠r⁠r⁠i⁠n⁠g</td><td>nrUE cell​Barred​Red​Cap 해석 구현 후 p2b 재시험</td></tr>
-<tr><td nowrap>R⁠C⁠-⁠0⁠6</td><td align="center">🔴</td><td nowrap>M⁠s⁠g⁠1⁠ ⁠e⁠a⁠r⁠l⁠y⁠ ⁠i⁠n⁠d⁠i⁠c⁠a⁠t⁠i⁠o⁠n⁠ ⁠(⁠R⁠e⁠d⁠C⁠a⁠p⁠ ⁠전⁠용⁠ ⁠R⁠A⁠C⁠H⁠)</td><td>gNB RedCap 전용 RACH 구성(​conf·​SIB1)과 preamble 기반 RedCap 식별, nrUE preamble 선택 추가</td></tr>
-<tr><td nowrap>R⁠C⁠-⁠0⁠7</td><td align="center">🟢</td><td nowrap>M⁠s⁠g⁠3⁠ ⁠e⁠a⁠r⁠l⁠y⁠ ⁠i⁠n⁠d⁠i⁠c⁠a⁠t⁠i⁠o⁠n⁠ ⁠(⁠L⁠C⁠I⁠D⁠ ⁠3⁠5⁠)</td><td></td></tr>
-<tr><td nowrap>R⁠C⁠-⁠0⁠8</td><td align="center">🟢</td><td nowrap>R⁠e⁠d⁠C⁠a⁠p⁠ ⁠U⁠E⁠ ⁠c⁠a⁠p⁠a⁠b⁠i⁠l⁠i⁠t⁠y⁠ ⁠파⁠싱</td><td></td></tr>
-<tr><td nowrap>R⁠C⁠-⁠0⁠9</td><td align="center">🟢</td><td nowrap>R⁠e⁠d⁠u⁠c⁠e⁠d⁠ ⁠R⁠x⁠ ⁠/⁠ ⁠M⁠I⁠M⁠O⁠ ⁠l⁠a⁠y⁠e⁠r⁠ ⁠제⁠약</td><td></td></tr>
-<tr><td nowrap>R⁠C⁠-⁠1⁠0</td><td align="center">⚪</td><td nowrap>R⁠e⁠d⁠C⁠a⁠p⁠ ⁠d⁠e⁠d⁠i⁠c⁠a⁠t⁠e⁠d⁠ ⁠R⁠R⁠C⁠R⁠e⁠c⁠o⁠n⁠f⁠i⁠g⁠u⁠r⁠a⁠t⁠i⁠o⁠n</td><td></td></tr>
-<tr><td nowrap>R⁠C⁠-⁠1⁠1</td><td align="center">🟢</td><td nowrap>S⁠m⁠a⁠l⁠l⁠ ⁠R⁠L⁠C⁠ ⁠S⁠N⁠ ⁠구⁠성</td><td></td></tr>
-<tr><td nowrap>R⁠C⁠-⁠1⁠2</td><td align="center">🟢</td><td nowrap>S⁠m⁠a⁠l⁠l⁠ ⁠P⁠D⁠C⁠P⁠ ⁠S⁠N⁠ ⁠구⁠성</td><td></td></tr>
-<tr><td nowrap>R⁠C⁠-⁠1⁠3</td><td align="center">🟢</td><td nowrap>R⁠e⁠d⁠C⁠a⁠p⁠ ⁠U⁠E⁠ ⁠간⁠ ⁠s⁠c⁠h⁠e⁠d⁠u⁠l⁠e⁠r⁠ ⁠c⁠o⁠n⁠t⁠e⁠x⁠t⁠ ⁠분⁠리</td><td></td></tr>
-<tr><td nowrap>R⁠C⁠-⁠1⁠4</td><td align="center">⚪</td><td nowrap>D⁠L⁠/⁠U⁠L⁠ ⁠g⁠r⁠a⁠n⁠t⁠ ⁠R⁠e⁠d⁠C⁠a⁠p⁠ ⁠B⁠W⁠ ⁠제⁠한</td><td></td></tr>
-<tr><td nowrap>R⁠C⁠-⁠1⁠5</td><td align="center">🟢</td><td nowrap>T⁠B⁠S⁠ ⁠/⁠ ⁠M⁠C⁠S⁠ ⁠상⁠한⁠ ⁠(⁠변⁠조⁠ ⁠차⁠수⁠)</td><td></td></tr>
-<tr><td nowrap>R⁠C⁠-⁠1⁠6</td><td align="center">🔴</td><td nowrap>h⁠a⁠l⁠f⁠-⁠d⁠u⁠p⁠l⁠e⁠x⁠ ⁠F⁠D⁠D⁠ ⁠스⁠케⁠줄⁠링</td><td>HD-FDD 지원 추가: SIB1 half​Duplex​Red​Cap​Allowed(​RC-​01), UE capability half​Duplex​FDD-​Type​A-​Red​Cap-​r17, 스케줄러 HD 제약</td></tr>
-</table>
-
-</details>
-
-<details><summary><b>NT</b> NTN 항목별 (38개, 2026.12.15. 14시40분)</summary>
-
-<table>
-<tr><th width="106" align="center" nowrap>TC</th><th width="60" align="center" nowrap>결⁠과</th><th width="405" align="center" nowrap>시⁠험⁠ ⁠기⁠능</th><th align="center" nowrap>할⁠ ⁠일</th></tr>
-<tr><td nowrap>N⁠T⁠-⁠0⁠0</td><td align="center">🔴</td><td nowrap>위⁠성⁠ ⁠정⁠보⁠ ⁠공⁠급⁠ ⁠인⁠터⁠페⁠이⁠스</td><td>위성체 위치 입력 인터페이스 추가 (위성체 탑재 컴퓨터로부터 ephemeris 수신 → gNB가 epoch​Time에 맞춰 GNB_​SAT_​POSITION_​UPDATE); 위성체 시각 입력 인터페이스 추가 (PPS·GNSS 시각 ↔ SFN 대응)</td></tr>
-<tr><td nowrap>N⁠T⁠-⁠0⁠1</td><td align="center">🟢</td><td nowrap>S⁠I⁠B⁠1⁠9⁠ ⁠생⁠성⁠ ⁠및⁠ ⁠스⁠케⁠줄⁠링</td><td></td></tr>
-<tr><td nowrap>N⁠T⁠-⁠0⁠2</td><td align="center">🟢</td><td nowrap>n⁠t⁠n⁠-⁠C⁠o⁠n⁠f⁠i⁠g⁠-⁠r⁠1⁠7⁠ ⁠내⁠용⁠ ⁠정⁠확⁠성</td><td></td></tr>
-<tr><td nowrap>N⁠T⁠-⁠0⁠3</td><td align="center">🟢</td><td nowrap>e⁠p⁠h⁠e⁠m⁠e⁠r⁠i⁠s⁠ ⁠표⁠현⁠ ⁠형⁠식⁠ ⁠지⁠원</td><td></td></tr>
-<tr><td nowrap>N⁠T⁠-⁠0⁠4</td><td align="center">🔴</td><td nowrap>S⁠I⁠B⁠1⁠9⁠ ⁠주⁠기⁠ ⁠갱⁠신⁠ ⁠및⁠ ⁠S⁠I⁠ ⁠c⁠h⁠a⁠n⁠g⁠e⁠ ⁠n⁠o⁠t⁠i⁠f⁠i⁠c⁠a⁠t⁠i⁠o⁠n</td><td>통상 SI 변경 통지·eDRX 구현 필요. 구현 뒤 SIB2 변경 회차(​통지·​value​Tag 증가 기대)와 SIB19 갱신 회차(통지 없음 기대)를 대조해야 SIB19 예외 처리를 판별할 수 있음</td></tr>
-<tr><td nowrap>N⁠T⁠-⁠0⁠5</td><td align="center">🟢</td><td nowrap>e⁠p⁠o⁠c⁠h⁠T⁠i⁠m⁠e⁠ ⁠라⁠벨⁠ ⁠정⁠합⁠성</td><td></td></tr>
-<tr><td nowrap>N⁠T⁠-⁠0⁠6</td><td align="center">🔴</td><td nowrap>T⁠4⁠3⁠0⁠(⁠n⁠t⁠n⁠-⁠U⁠l⁠S⁠y⁠n⁠c⁠V⁠a⁠l⁠i⁠d⁠i⁠t⁠y⁠D⁠u⁠r⁠a⁠t⁠i⁠o⁠n⁠)⁠ ⁠만⁠료⁠ ⁠시⁠ ⁠동⁠작</td><td>UE: T430 만료 뒤 SIB19 재획득 시 UL 동기 회복 구현 (38.321 §5.2a 상향 재개 또는 C-RNTI RA). gNB 수용은 UE 훅(​resume·​ra)에서 확인됨</td></tr>
-<tr><td nowrap>N⁠T⁠-⁠0⁠7</td><td align="center">🟡</td><td nowrap>c⁠e⁠l⁠l⁠S⁠p⁠e⁠c⁠i⁠f⁠i⁠c⁠K⁠o⁠f⁠f⁠s⁠e⁠t⁠ ⁠적⁠용</td><td>gNB 기동 순서 수정: 첫 SI를 첫 SIB1 뒤에 송출 (​g​NB_​scheduler_​bch.​c SI PDCCH 캐시 시점), 수정 뒤 Koffset 16·​17·​18·​19 재시험; (UE 한계) OAI UE의 상향 앞당김이 Koffset에 묶여, 3 + Koffset이 왕복 지연보다 작은 값은 rfsim에서 멈추거나 늦은 상향을 받아 주는 덕에만 접속됨 → Koffset 하한은 앞당김을 왕복 지연 기준으로 고친 UE로 재시험</td></tr>
-<tr><td nowrap>N⁠T⁠-⁠0⁠8</td><td align="center">🟢</td><td nowrap>k⁠m⁠a⁠c⁠ ⁠미⁠송⁠출⁠ ⁠확⁠인⁠ ⁠(⁠재⁠생⁠형⁠)</td><td></td></tr>
-<tr><td nowrap>N⁠T⁠-⁠0⁠9</td><td align="center">🟢</td><td nowrap>t⁠a⁠-⁠C⁠o⁠m⁠m⁠o⁠n⁠ ⁠/⁠ ⁠d⁠r⁠i⁠f⁠t⁠ ⁠/⁠ ⁠d⁠r⁠i⁠f⁠t⁠V⁠a⁠r⁠i⁠a⁠t⁠i⁠o⁠n⁠ ⁠처⁠리</td><td></td></tr>
-<tr><td nowrap>N⁠T⁠-⁠1⁠0</td><td align="center">🟢</td><td nowrap>폐⁠루⁠프⁠ ⁠T⁠A⁠ ⁠명⁠령⁠과⁠ ⁠U⁠E⁠ ⁠사⁠전⁠ ⁠보⁠정⁠의⁠ ⁠정⁠합</td><td></td></tr>
-<tr><td nowrap>N⁠T⁠-⁠1⁠1</td><td align="center">🔴</td><td nowrap>동⁠적⁠ ⁠K⁠o⁠f⁠f⁠s⁠e⁠t⁠ ⁠갱⁠신</td><td>Koffset 동적 갱신 추가 (SIB19 셀 Koffset 갱신 또는 UE별 Koffset 조정)</td></tr>
-<tr><td nowrap>N⁠T⁠-⁠1⁠2</td><td align="center">🟢</td><td nowrap>고⁠정⁠ ⁠R⁠T⁠T⁠ ⁠가⁠정⁠ ⁠코⁠드⁠ ⁠탐⁠색⁠·⁠제⁠거</td><td></td></tr>
-<tr><td nowrap>N⁠T⁠-⁠1⁠3</td><td align="center">🟢</td><td nowrap>k⁠1⁠·⁠k⁠2⁠ ⁠+⁠ ⁠K⁠o⁠f⁠f⁠s⁠e⁠t⁠의⁠ ⁠U⁠E⁠ ⁠처⁠리⁠ ⁠시⁠간⁠(⁠N⁠1⁠·⁠N⁠2⁠)⁠ ⁠여⁠유</td><td></td></tr>
-<tr><td nowrap>N⁠T⁠-⁠1⁠4</td><td align="center">🟢</td><td nowrap>S⁠F⁠N⁠ ⁠/⁠ ⁠s⁠l⁠o⁠t⁠ ⁠w⁠r⁠a⁠p⁠-⁠a⁠r⁠o⁠u⁠n⁠d⁠ ⁠처⁠리</td><td></td></tr>
-<tr><td nowrap>N⁠T⁠-⁠1⁠5</td><td align="center">🟢</td><td nowrap>3⁠2⁠ ⁠D⁠L⁠ ⁠H⁠A⁠R⁠Q⁠ ⁠p⁠r⁠o⁠c⁠e⁠s⁠s</td><td></td></tr>
-<tr><td nowrap>N⁠T⁠-⁠1⁠6</td><td align="center">🟢</td><td nowrap>3⁠2⁠ ⁠U⁠L⁠ ⁠H⁠A⁠R⁠Q⁠ ⁠p⁠r⁠o⁠c⁠e⁠s⁠s</td><td></td></tr>
-<tr><td nowrap>N⁠T⁠-⁠1⁠7</td><td align="center">🔴</td><td nowrap>H⁠A⁠R⁠Q⁠ ⁠f⁠e⁠e⁠d⁠b⁠a⁠c⁠k⁠ ⁠d⁠i⁠s⁠a⁠b⁠l⁠e⁠d⁠ ⁠동⁠작</td><td>L2(gNB MAC) 수정: openair2/​LAYER2/​NR_​MAC_​g​NB/​g​NB_​scheduler_​ulsch.​c</td></tr>
-<tr><td nowrap>N⁠T⁠-⁠1⁠8</td><td align="center">🔵</td><td nowrap>H⁠A⁠R⁠Q⁠ ⁠f⁠e⁠e⁠d⁠b⁠a⁠c⁠k⁠ ⁠d⁠i⁠s⁠a⁠b⁠l⁠e⁠ ⁠→⁠ ⁠R⁠L⁠C⁠ ⁠A⁠M⁠ ⁠재⁠전⁠송⁠ ⁠위⁠임</td><td></td></tr>
-<tr><td nowrap>N⁠T⁠-⁠1⁠9</td><td align="center">🟢</td><td nowrap>R⁠L⁠C⁠ ⁠A⁠M⁠ ⁠윈⁠도⁠우⁠ ⁠정⁠지⁠ ⁠정⁠량⁠ ⁠분⁠석</td><td>실제 서비스 처리율이 정해지면 다시 계산</td></tr>
-<tr><td nowrap>N⁠T⁠-⁠2⁠0</td><td align="center">🔴</td><td nowrap>R⁠L⁠C⁠ ⁠타⁠이⁠머⁠ ⁠N⁠T⁠N⁠ ⁠적⁠합⁠성</td><td>권장: t-​Reassembly ≥ 78 ms (38.331 선택값 중 ms80 이상)</td></tr>
-<tr><td nowrap>N⁠T⁠-⁠2⁠1</td><td align="center">🟢</td><td nowrap>P⁠D⁠C⁠P⁠ ⁠t⁠-⁠R⁠e⁠o⁠r⁠d⁠e⁠r⁠i⁠n⁠g⁠ ⁠/⁠ ⁠C⁠O⁠U⁠N⁠T⁠ ⁠안⁠정⁠성</td><td></td></tr>
-<tr><td nowrap>N⁠T⁠-⁠2⁠2</td><td align="center">🟢</td><td nowrap>P⁠D⁠C⁠P⁠ ⁠d⁠i⁠s⁠c⁠a⁠r⁠d⁠T⁠i⁠m⁠e⁠r⁠ ⁠적⁠합⁠성</td><td></td></tr>
-<tr><td nowrap>N⁠T⁠-⁠2⁠3</td><td align="center">🟢</td><td nowrap>r⁠a⁠-⁠R⁠e⁠s⁠p⁠o⁠n⁠s⁠e⁠W⁠i⁠n⁠d⁠o⁠w⁠ ⁠N⁠T⁠N⁠ ⁠확⁠장</td><td>UE: SIB19 직후 송신 타임라인 전환이 끝난 뒤의 PRACH 기회를 고르도록 수정 (UE 결함 ①, 판정 밖)</td></tr>
-<tr><td nowrap>N⁠T⁠-⁠2⁠4</td><td align="center">🟡</td><td nowrap>c⁠o⁠n⁠t⁠e⁠n⁠t⁠i⁠o⁠n⁠ ⁠r⁠e⁠s⁠o⁠l⁠u⁠t⁠i⁠o⁠n⁠ ⁠t⁠i⁠m⁠e⁠r⁠ ⁠확⁠장</td><td></td></tr>
-<tr><td nowrap>N⁠T⁠-⁠2⁠5</td><td align="center">🟢</td><td nowrap>R⁠A⁠R⁠ ⁠g⁠r⁠a⁠n⁠t⁠의⁠ ⁠K⁠o⁠f⁠f⁠s⁠e⁠t⁠ ⁠반⁠영</td><td></td></tr>
-<tr><td nowrap>N⁠T⁠-⁠2⁠6</td><td align="center">🟢</td><td nowrap>l⁠o⁠n⁠g⁠-⁠d⁠e⁠l⁠a⁠y⁠ ⁠R⁠R⁠C⁠ ⁠S⁠e⁠t⁠u⁠p⁠ ⁠절⁠차</td><td></td></tr>
-<tr><td nowrap>N⁠T⁠-⁠2⁠7</td><td align="center">🟢</td><td nowrap>R⁠R⁠C⁠ ⁠타⁠이⁠머⁠ ⁠N⁠T⁠N⁠ ⁠적⁠합⁠성</td><td>권장값 문서화는 n4·n5 결과와 함께</td></tr>
-<tr><td nowrap>N⁠T⁠-⁠2⁠8</td><td align="center">🟢</td><td nowrap>N⁠G⁠ ⁠S⁠e⁠t⁠u⁠p⁠ ⁠및⁠ ⁠R⁠e⁠g⁠i⁠s⁠t⁠r⁠a⁠t⁠i⁠o⁠n⁠ ⁠경⁠로</td><td></td></tr>
-<tr><td nowrap>N⁠T⁠-⁠2⁠9</td><td align="center">🟢</td><td nowrap>P⁠D⁠U⁠ ⁠S⁠e⁠s⁠s⁠i⁠o⁠n⁠ ⁠수⁠립⁠ ⁠및⁠ ⁠N⁠3⁠ ⁠t⁠u⁠n⁠n⁠e⁠l</td><td></td></tr>
-<tr><td nowrap>N⁠T⁠-⁠3⁠0</td><td align="center">🟢</td><td nowrap>f⁠e⁠e⁠d⁠e⁠r⁠-⁠l⁠i⁠n⁠k⁠ ⁠지⁠연⁠ ⁠하⁠ ⁠N⁠G⁠ ⁠절⁠차</td><td></td></tr>
-<tr><td nowrap>N⁠T⁠-⁠3⁠1</td><td align="center">🔴</td><td nowrap>f⁠e⁠e⁠d⁠e⁠r⁠-⁠l⁠i⁠n⁠k⁠ ⁠단⁠절⁠ ⁠및⁠ ⁠복⁠구</td><td>gNB: 운용 중 N2 SCTP가 끊기면(​COMM_​LOST) AMF·UE context를 정리하고 SCTP 재연결·NG Setup을 다시 시도하는 처리 구현 (지금은 ngap_​g​NB_​handlers.​c:76에서 종료). 끊김 처리 경로 자체가 없어 새로 구현해야 함 (재연결 타이머, AMF 상태 관리, UE context 정리·UE Retention).​ 구현 뒤 n5c 재시험 (NG Setup 재수립·기존 UE 처리·새 UE 접속)</td></tr>
-<tr><td nowrap>N⁠T⁠-⁠3⁠2</td><td align="center">🔴</td><td nowrap>슬⁠롯⁠ ⁠집⁠성⁠(⁠a⁠g⁠g⁠r⁠e⁠g⁠a⁠t⁠i⁠o⁠n⁠)⁠ ⁠설⁠정⁠ ⁠및⁠ ⁠슬⁠롯⁠ ⁠선⁠점</td><td>미지원 → NT-​33·​34·​36 Blocked</td></tr>
-<tr><td nowrap>N⁠T⁠-⁠3⁠3</td><td align="center">⚪</td><td nowrap>반⁠복⁠ ⁠구⁠간⁠과⁠ ⁠피⁠드⁠백⁠ ⁠타⁠이⁠밍⁠의⁠ ⁠정⁠합⁠ ⁠(⁠K⁠o⁠f⁠f⁠s⁠e⁠t⁠ ⁠조⁠합⁠)</td><td></td></tr>
-<tr><td nowrap>N⁠T⁠-⁠3⁠4</td><td align="center">⚪</td><td nowrap>R⁠V⁠ ⁠순⁠환⁠ ⁠및⁠ ⁠H⁠A⁠R⁠Q⁠ ⁠f⁠e⁠e⁠d⁠b⁠a⁠c⁠k⁠ ⁠d⁠i⁠s⁠a⁠b⁠l⁠e⁠d⁠ ⁠조⁠합</td><td></td></tr>
-<tr><td nowrap>N⁠T⁠-⁠3⁠5</td><td align="center">🔴</td><td nowrap>M⁠s⁠g⁠3⁠ ⁠r⁠e⁠p⁠e⁠t⁠i⁠t⁠i⁠o⁠n⁠ ⁠요⁠청⁠ ⁠식⁠별⁠ ⁠및⁠ ⁠R⁠A⁠R⁠ ⁠반⁠영</td><td></td></tr>
-<tr><td nowrap>N⁠T⁠-⁠3⁠6</td><td align="center">⚪</td><td nowrap>D⁠M⁠R⁠S⁠ ⁠b⁠u⁠n⁠d⁠l⁠i⁠n⁠g⁠ ⁠윈⁠도⁠우⁠의⁠ ⁠스⁠케⁠줄⁠러⁠ ⁠제⁠약</td><td>도입 때 스케줄러 제약은 설명 참고</td></tr>
-<tr><td nowrap>N⁠T⁠-⁠3⁠7</td><td align="center">🔴</td><td nowrap>링⁠크⁠ ⁠적⁠응⁠ ⁠부⁠재⁠ ⁠하⁠ ⁠고⁠정⁠ ⁠M⁠C⁠S⁠·⁠반⁠복⁠ ⁠정⁠책⁠ ⁠결⁠정</td><td>피드백이 꺼진 DL 프로세스의 MCS 정책(​고정값·​상한)과 반복 계수를 설계 문서로 정의 → 구현 (ADD: 프로세스별 정책, PDSCH 반복); 임시: MACRLCs dl_​min_​mcs = dl_​max_​mcs로 MCS 고정 가능 (CONFIG, 단 피드백을 켠 프로세스에도 일괄 적용); UL 링크 adaptation 유지는 NT-17 수정으로 해결</td></tr>
-</table>
-
-</details>
-
-<details><summary><b>RN</b> RedCap×NTN 항목별 (8개, 2026.12.14. 16시41분)</summary>
-
-<table>
-<tr><th width="106" align="center" nowrap>TC</th><th width="60" align="center" nowrap>결⁠과</th><th width="405" align="center" nowrap>시⁠험⁠ ⁠기⁠능</th><th align="center" nowrap>할⁠ ⁠일</th></tr>
-<tr><td nowrap>R⁠N⁠-⁠0⁠1</td><td align="center">🟢</td><td nowrap>R⁠e⁠d⁠C⁠a⁠p⁠ ⁠U⁠E⁠의⁠ ⁠N⁠T⁠N⁠ ⁠셀⁠ ⁠접⁠속⁠ ⁠(⁠S⁠I⁠B⁠1⁠ ⁠R⁠e⁠d⁠C⁠a⁠p⁠ ⁠+⁠ ⁠S⁠I⁠B⁠1⁠9⁠)</td><td></td></tr>
-<tr><td nowrap>R⁠N⁠-⁠0⁠2</td><td align="center">🟢</td><td nowrap>S⁠I⁠B⁠1⁠·⁠S⁠I⁠B⁠1⁠9⁠ ⁠크⁠기⁠와⁠ ⁠S⁠I⁠ ⁠창</td><td></td></tr>
-<tr><td nowrap>R⁠N⁠-⁠0⁠3</td><td align="center">🟢</td><td nowrap>R⁠e⁠d⁠C⁠a⁠p⁠ ⁠e⁠a⁠r⁠l⁠y⁠ ⁠i⁠n⁠d⁠i⁠c⁠a⁠t⁠i⁠o⁠n⁠ ⁠+⁠ ⁠N⁠T⁠N⁠ ⁠R⁠A⁠R⁠ ⁠창</td><td></td></tr>
-<tr><td nowrap>R⁠N⁠-⁠0⁠4</td><td align="center">🟢</td><td nowrap>R⁠e⁠d⁠C⁠a⁠p⁠ ⁠B⁠W⁠P⁠ ⁠이⁠내⁠ ⁠할⁠당⁠ ⁠+⁠ ⁠K⁠o⁠f⁠f⁠s⁠e⁠t⁠ ⁠슬⁠롯</td><td></td></tr>
-<tr><td nowrap>R⁠N⁠-⁠0⁠5</td><td align="center">🔴</td><td nowrap>H⁠a⁠l⁠f⁠-⁠D⁠u⁠p⁠l⁠e⁠x⁠ ⁠+⁠ ⁠3⁠2⁠ ⁠H⁠A⁠R⁠Q⁠ ⁠/⁠ ⁠H⁠A⁠R⁠Q⁠ ⁠피⁠드⁠백⁠ ⁠끔</td><td>HD RedCap 지원 추가 (RC-16과 같음: SIB1 half​Duplex​Red​Cap​Allowed, UE capability half​Duplex​FDD-​Type​A-​Red​Cap-​r17, 스케줄러 HD 제약). NTN에서는 Koffset만큼 밀린 PUSCH·​HARQ-​ACK 슬롯과 DL이 겹치지 않게 해야 함. 구현 뒤 HD uecap UE로 r3 재시험</td></tr>
-<tr><td nowrap>R⁠N⁠-⁠0⁠6</td><td align="center">🟢</td><td nowrap>c⁠a⁠p⁠a⁠b⁠i⁠l⁠i⁠t⁠y⁠가⁠ ⁠다⁠른⁠ ⁠R⁠e⁠d⁠C⁠a⁠p⁠ ⁠U⁠E⁠ ⁠공⁠존</td><td></td></tr>
-<tr><td nowrap>R⁠N⁠-⁠0⁠7</td><td align="center">🟢</td><td nowrap>s⁠m⁠a⁠l⁠l⁠ ⁠S⁠N⁠ ⁠+⁠ ⁠L⁠E⁠O⁠ ⁠R⁠T⁠T⁠ ⁠창⁠ ⁠멈⁠춤</td><td></td></tr>
-<tr><td nowrap>R⁠N⁠-⁠0⁠8</td><td align="center">🟢</td><td nowrap>S⁠I⁠ ⁠갱⁠신⁠ ⁠중⁠ ⁠R⁠e⁠d⁠C⁠a⁠p⁠ ⁠정⁠책⁠ ⁠유⁠지</td><td></td></tr>
-</table>
-
-</details>
 
 <!-- results:end -->
 
