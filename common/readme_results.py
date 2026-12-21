@@ -7,9 +7,11 @@
 #   VER=2026.w52 …                                    표 제목의 주차 (기본: 오늘의 ISO 주)
 #
 #   README.md의 <!-- results:start --> … <!-- results:end --> 사이만 다시 씀 (없으면 맨 위 제목 바로 아래에 넣음)
-#   결과는 results/<g>_dash.json으로 git에 올리고, 전체 대시보드는 test/test_dashboard.html로 이 파일을 열어 봄
+#   README에는 그룹별 요약 한 줄과 대시보드 링크만. TC별 결과는 GitHub Pages의 대시보드에서
+#     (test/test_dashboard.html?data=../results/<g>_dash.json — results/를 push하면 Pages도 갱신)
+#   PAGES_URL=https://…/etrisat2/ …                    Pages 주소 (기본: git remote origin에서 https://<소유자>.github.io/<저장소>/)
 # =============================================================================
-import datetime, glob, html, json, os, re, shutil, sys, unicodedata
+import datetime, glob, html, json, os, re, shutil, subprocess, sys, unicodedata
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GROUPS = [('BL', 'baseline', '베이스라인'), ('RC', 'redcap', 'RedCap'), ('NT', 'ntn', 'NTN'), ('RN', 'rc_ntn', 'RedCap×NTN')]
@@ -50,12 +52,6 @@ def esc(s):
     return html.escape(re.sub(r'\s+', ' ', str(s or '')).strip(), quote=False)
 
 
-def todo(s):   # 할 일: 여러 줄 허용. 공백 없는 긴 경로·이름(12자 이상)은 / _ . - ( 뒤와 camelCase 경계에서 줄이 바뀔 수 있게 (보이지 않는 줄바꿈 기회 U+200B)
-    #   → 할 일 칸을 좁힐 수 있어야 화면이 좁을 때도 앞 세 열(TC·결과·시험 기능)이 네 표에서 같은 너비로 남음
-    zw = lambda t: re.sub(r'(?<=[a-z0-9])(?=[A-Z])', '\u200b', re.sub(r'([/_.(·-])', '\\1\u200b', t))
-    return re.sub(r'\S{10,}', lambda m: zw(m.group(0)), esc(s))
-
-
 def one(s):   # 한 줄로 (공백 → 줄바꿈 안 되는 공백)
     return esc(s).replace(' ', NB)
 
@@ -94,6 +90,18 @@ def source(run):   # 'OAI 1143f7500e 수정 파일 8개' → '1143f7500e 수정 
     return re.sub(r'^OAI\s+', '', s)
 
 
+def pages_url():   # GitHub Pages 주소: PAGES_URL, 없으면 origin(github.com:<소유자>/<저장소>)에서
+    u = os.environ.get('PAGES_URL')
+    if not u:
+        try:
+            o = subprocess.run(['git', '-C', ROOT, 'config', '--get', 'remote.origin.url'], capture_output=True, text=True).stdout.strip()
+        except OSError:
+            o = ''
+        m = re.search(r'github\.com[:/]([^/]+)/([^/]+?)(?:\.git)?/?$', o)
+        u = f'https://{m.group(1).lower()}.github.io/{m.group(2)}/' if m else ''
+    return u and u.rstrip('/') + '/'
+
+
 def table(found, ver):
     groups = [(g, title, found.get(g)) for g, _, title in GROUPS]
     # 요약 표: 그룹 | 실행 | 시험 소스 | 결과 아이콘 5칸
@@ -106,34 +114,24 @@ def table(found, ver):
         known = {x for _, ks in COLS if ks for x in ks}
         n = [sum(1 for r in V if (r.get('result') in ks if ks else r.get('result') not in known)) for _, ks in COLS]
         rows.append(dict(g=g, when=when(run) + (' (부분)' if run.get('partial') else ''), src=source(run), n=[x or '' for x in n]))
-    w = fill([px('그룹') + 16, max([px('실행')] + [px(r['when']) for r in rows]), max([px('시험 소스')] + [px(r['src']) for r in rows])] + [40] * len(COLS))
+    base = pages_url()
+    link = lambda g, d: (f'<a href="{html.escape(base)}test/test_dashboard.html?data=../results/{g.lower()}_dash.json&amp;name='
+                         f'{html.escape(str((d.get("run") or {}).get("name") or g.lower()))}"><b>{tight(g)}</b></a>') if base and d else f'<b>{tight(g)}</b>'
+    heads = [tight('그룹'), tight('실행'), tight('시험 소스')] + [ic for ic, _ in COLS]   # 대시보드는 열을 따로 두지 않고 그룹 이름에 링크 (좁은 화면에서 표가 넘치지 않게)
+    w = fill([px('그룹') + 16, max([px('실행')] + [px(r['when']) for r in rows]), max([px('시험 소스')] + [px(r['src']) for r in rows])]
+             + [40] * len(COLS))
     L = [START, f'## 최근 시험 결과 — {ver}', '',
-         f'_갱신 {datetime.date.today().isoformat()} · 그룹별 가장 최근 실행 · 전체 대시보드: `test/test_dashboard.html`에서 `results/<그룹>_dash.json` 열기_', '',
+         f'_갱신 {datetime.date.today().isoformat()} · 그룹별 가장 최근 실행'
+         + (' · **그룹 이름을 누르면** TC별 결과 대시보드(GitHub Pages)_' if base else ' · TC별 결과: `test/test_dashboard.html`에서 `results/<그룹>_dash.json` 열기_'), '',
          LEGEND, '',
          '<table>',
-         '<tr>' + ''.join(f'<th width="{w[i]}" align="center" nowrap>{h}</th>' for i, h in enumerate([tight('그룹'), tight('실행'), tight('시험 소스')] + [ic for ic, _ in COLS])) + '</tr>']
-    for r in rows:
-        L.append(f'<tr><td nowrap><b>{tight(r["g"])}</b></td><td nowrap>{tight(r["when"])}</td><td nowrap>{tight(r["src"])}</td>'
+         '<tr>' + ''.join(f'<th width="{w[i]}" align="center" nowrap>{h}</th>' for i, h in enumerate(heads)) + '</tr>']
+    for r, (g, _, d) in zip(rows, groups):
+        L.append(f'<tr><td nowrap>{link(g, d)}</td><td nowrap>{tight(r["when"])}</td><td nowrap>{tight(r["src"])}</td>'
                  + ''.join(f'<td align="center">{x}</td>' for x in r['n']) + '</tr>')
     L.append('</table>')
-    # 그룹별 상세: 네 표의 TC·결과·시험 기능 열 너비를 같게 (모든 그룹에서 가장 긴 값 기준). 할 일만 여러 줄이 될 수 있음
-    allV = [r for _, _, d in groups if d for r in d['verdict']]
-    w_tc = round(1.5 * max([px('TC')] + [px(r.get('tc')) for r in allV]))
-    w_rs = 60
-    w_it = max([px('시험 기능')] + [px(r.get('item')) for r in allV])
-    # 할 일은 너비를 주지 않음: 앞의 세 열은 정한 너비 그대로, 할 일이 남은 폭을 전부 씀 → 화면이 좁아도 네 표의 앞 세 열이 같음
-    #   (할 일에 긴 문장이 있으면 표가 본문 칸을 꽉 채움)
-    det = []
-    for g, title, d in groups:
-        if not d:
-            continue
-        run, V = d.get('run') or {}, d['verdict']
-        body = '\n'.join(f'<tr><td nowrap>{tight(r.get("tc"))}</td><td align="center">{MARK.get(r.get("result"), "⚪")}</td>'
-                         f'<td nowrap>{tight(r.get("item"))}</td><td>{todo(r.get("todo"))}</td></tr>' for r in V)
-        det.append(f'<details><summary><b>{g}</b> {title} 항목별 ({len(V)}개, {when(run)})</summary>\n\n<table>\n'
-                   f'<tr><th width="{w_tc}" align="center" nowrap>TC</th><th width="{w_rs}" align="center" nowrap>{tight("결과")}</th>'
-                   f'<th width="{w_it}" align="center" nowrap>{tight("시험 기능")}</th><th align="center" nowrap>{tight("할 일")}</th></tr>\n{body}\n</table>\n\n</details>')
-    return '\n'.join(L) + '\n\n' + '\n\n'.join(det) + '\n\n' + END
+    return '\n'.join(L) + '\n\n' + END
+
 
 
 def main(a):
