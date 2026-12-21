@@ -956,7 +956,8 @@ function prepHtml(I, P) {
       <div class="opts"><label class="mono">태그·브랜치</label><input type="text" id="tg-ref" list="tag-list" placeholder="예: 2026.w37" value="${esc(S.tagRef || "")}"><span class="fl">목록은 받아 둔 태그 (없는 태그는 원격에서 fetch 후 찾음)</span>
         <label class="mono">작업 폴더</label><input type="text" id="tg-dest" placeholder="${esc(real(o.dir).replace(/[^/]+$/, "") + "oai_<태그>")}"><span class="fl">새 작업 폴더로 만들 때만. 비우면 소스 옆 oai_&lt;태그&gt;</span></div>
       <div class="row" style="margin-top:6px"><button class="btn" data-prep="checkout" ${dis || (dirty.length || P.partial ? "disabled" : "")} title="${dirty.length ? "고친 파일이 있으면 바꿀 수 없음 → 아래 [모두 빼고 이 폴더를 그 태그로 바꾸기]" : "이 폴더의 소스를 그 태그로 (전체 빌드 다시)"}">이 폴더를 그 태그로 바꾸기</button>
-        <button class="btn pri" data-prep="worktree" ${dis} title="저장소(.git)는 공유, 소스·빌드 결과는 폴더마다 따로 → 오갈 때 다시 빌드할 필요 없음">새 작업 폴더로 만들기</button>${why}</div>
+        <button class="btn pri" data-prep="worktree" ${dis} title="저장소(.git)는 공유, 소스·빌드 결과는 폴더마다 따로 → 오갈 때 다시 빌드할 필요 없음">새 작업 폴더로 만들기</button>
+        <button class="btn" data-prep="logcheck" ${dis} title="시험 스크립트가 읽는 OAI 로그 문구가 그 태그에서 사라졌는지만 확인 (소스·빌드는 그대로). 태그를 바꾸거나 작업 폴더를 만들 때도 끝에 같은 확인을 함">로그 문구 미리 확인</button>${why}</div>
       ${dirtyBox}
       <p class="fl">자주 오가면 작업 폴더 쪽이 빠름: 태그마다 한 번만 전체 빌드하고, 위 작업 폴더 목록에서 쓸 폴더만 바꾸면 됨. 훅도 폴더마다 따로 들어감</p></details>`;
   const wtRows = P.partial ? `<p class="fl" style="margin-top:10px">작업 폴더 · 따로 받은 소스 · 고친 파일 확인 중…</p>` : W.length > 1 || (o.others || []).length ? `<div class="vt" style="margin-top:10px">OAI 소스 (작업 폴더 · 따로 받은 소스)</div><div class="tw"><table class="t"><thead><tr><th>폴더</th><th>버전</th><th>빌드</th><th></th></tr></thead><tbody>
@@ -970,15 +971,19 @@ function prepHtml(I, P) {
   const cOAI = `<div class="card"><h2>OAI 소스</h2>
     ${o.src ? `<dl class="kv"><dt>경로</dt><dd class="mono">${esc(o.dir)}</dd><dt>버전</dt><dd><code>${esc(o.describe || "-")}</code> ${esc((o.head || "").split(" ").slice(1).join(" "))}${dirty.length ? ` <span class="st warn">고친 파일 ${dirty.length}</span>` : ""}</dd><dt>원격</dt><dd class="mono">${esc(o.remote || "-")}</dd></dl>${bdWarn}${wtRows}${swForm}${tagForm}${srcForm(false)}`
       : `<p class="msg err">${o.git ? `OAI 소스 아님 (cmake_targets 없음): <span class="mono">${esc(o.dir)}</span> <code>${esc(o.describe || "")}</code>` : `소스 없음: <span class="mono">${esc(o.dir)}</span>`}</p>${wtRows}${swForm}${tagForm}${srcForm(!o.git)}`}</div>`;
-  const built = P.cmake_cache && Object.keys(B).length > 0 && nb === Object.keys(B).length;   // 이미 빌드됨 → 부분 빌드가 기본
+  const RV = P.build_rev || {}, revBad = RV.same === false, revNone = P.cmake_cache && RV.head && !RV.built;   // 빌드한 커밋 ≠ 소스 커밋 → 깨끗이 다시 빌드
+  const built = P.cmake_cache && Object.keys(B).length > 0 && nb === Object.keys(B).length && !revBad;   // 이미 빌드됨 → 부분 빌드가 기본
+  const revRow = !P.cmake_cache ? "" : `<tr><td>빌드한 커밋</td><td>${RV.same ? `${okb(true, "소스와 같음")} <code>${esc(RV.built_desc)}</code>`
+    : revBad ? `<span class="st no">소스와 다름</span> 빌드 <code>${esc(RV.built_desc)}</code> · 소스 <code>${esc(RV.head_desc)}</code> — [OAI 빌드]로 다시 빌드 (깨끗이(-c) 자동, 부분 빌드·시험 시작은 막힘)`
+    : revNone ? `<span class="st warn">기록 없음</span> <span class="fl">이 기능 전에 빌드함 — 태그를 바꾼 적이 있으면 [OAI 빌드] 한 번 (깨끗이(-c) 자동)</span>` : "-"}</td></tr>`;
   const cBuild = `<div class="card"><h2>빌드</h2>
     <div class="tw"><table class="t"><tbody>${Object.entries(B).map(([b, ok]) => `<tr><td>${esc(b)}</td><td>${okb(ok, "있음", "없음 (빌드 필요)")}</td></tr>`).join("")}
-      <tr><td>T-tracer (record 등)</td><td>${okb(P.tracer, "있음", "없음 (T-tracer 빌드)")}</td></tr></tbody></table></div>
-    <div class="row" style="margin-top:10px"><label><input type="checkbox" id="b-deps" ${nb ? "" : "checked"}> 의존 패키지도 설치 (-I, 처음 빌드)</label><label><input type="checkbox" id="b-clean"> 깨끗이 (-c)</label>
+      <tr><td>T-tracer (record 등)</td><td>${okb(P.tracer, "있음", "없음 (T-tracer 빌드)")}</td></tr>${revRow}</tbody></table></div>
+    <div class="row" style="margin-top:10px"><label><input type="checkbox" id="b-deps" ${nb ? "" : "checked"}> 의존 패키지도 설치 (-I, 처음 빌드)</label><label><input type="checkbox" id="b-clean" ${revBad || revNone ? "checked" : ""}> 깨끗이 (-c)</label>
       <label title="${P.cmake_gen ? "지금 빌드 디렉터리: " + esc(P.cmake_gen) : ""}"><input type="checkbox" id="b-ninja" ${P.cmake_gen ? (P.cmake_gen === "Ninja" ? "checked" : "") : (P.ninja ? "checked" : "")}> ninja (--ninja)</label></div>
     ${P.cmake_gen ? `<p class="fl">지금 빌드 디렉터리: ${esc(P.cmake_gen)} — 바꾸려면 깨끗이(-c)와 함께</p>` : ""}
     <div class="row" style="margin-top:8px"><button class="btn ${built ? "" : "pri"}" data-prep="build" ${dis || (!o.src ? "disabled" : "")}>OAI 빌드</button>
-      <button class="btn ${built ? "pri" : ""}" data-prep="build" data-quick="1" ${dis || (!P.cmake_cache ? "disabled" : "")} title="${P.cmake_cache ? "바뀐 소스만 다시 컴파일" : "전체 빌드를 한 번 한 뒤에"}">부분 빌드</button>
+      <button class="btn ${built ? "pri" : ""}" data-prep="build" data-quick="1" ${dis || (!P.cmake_cache || revBad ? "disabled" : "")} title="${revBad ? "태그(커밋)가 바뀜 — 전체 빌드를 깨끗이" : P.cmake_cache ? "바뀐 소스만 다시 컴파일" : "전체 빌드를 한 번 한 뒤에"}">부분 빌드</button>
       <button class="btn" data-prep="tracer" ${dis || (!o.src ? "disabled" : "")}>T-tracer 빌드</button>${why}</div>
     <p class="fl">OAI 빌드: ./build_oai --gNB --nrUE -w SIMU (수십 분).<br>부분 빌드: 바뀐 소스만 다시 컴파일해 nr-softmodem·nr-uesoftmodem만 새로 빌드 (훅을 넣거나 뺀 뒤, 수십 초~몇 분).<br><span style="display:inline-block;padding-left:1em">※ 부분 빌드는 빌드 디렉터리를 만든 도구(ninja·make)를 그대로 씀</span></p></div>`;
   const TI = P.tool_info || {}, miss = Object.entries(P.tools).filter(([t, ok]) => !ok && TI[t] && TI[t][0] && P.apt_ok.includes(TI[t][0])).map(([t]) => TI[t][0]);
@@ -1105,15 +1110,16 @@ function bindPrep(I, P) {
     const k = b.dataset.prep, body = { group: S.group, kind: k };
     if (k === "clone") Object.assign(body, { url: $("#cl-url").value.trim(), ref: $("#cl-ref").value.trim(), dest: $("#cl-dest").value.trim(), use: !!($("#cl-use") || {}).checked });
     if (k === "build") Object.assign(body, b.dataset.quick ? { quick: true } : { deps: $("#b-deps").checked, clean: $("#b-clean").checked, ninja: $("#b-ninja").checked });
-    if (k === "checkout" || k === "worktree") { body.ref = $("#tg-ref").value.trim(); if (k === "worktree") body.dest = $("#tg-dest").value.trim();
+    if (k === "checkout" || k === "worktree" || k === "logcheck") { body.ref = $("#tg-ref").value.trim(); if (k === "worktree") body.dest = $("#tg-dest").value.trim();
       if (!body.ref) { alert("태그·브랜치를 넣으세요"); $("#tg-ref").focus(); return; } S.tagRef = body.ref;
       if (k === "checkout" && b.dataset.revert) body.revert = b.dataset.revert.split(" ").filter(Boolean); }
     if (k === "apt") body.pkgs = b.dataset.pkgs.split(" ");
     if (k === "cn5g") body.act = b.dataset.act;
     if (k === "hooks") Object.assign(body, { act: b.dataset.act, tool: b.dataset.tool, names: b.dataset.names.split(" "), build: b.dataset.act !== "port" && !!(b.closest(".card") && b.closest(".card").querySelector(".h-build") && b.closest(".card").querySelector(".h-build").checked) });   // 포팅은 패치 파일만 바꿈 (소스는 그대로라 빌드 없음)
     const rvSay = ids => (ids || []).map(x => x.split("/").pop()).join(", ");
-    const say = { checkout: `${P.oai.dir}\n지금 ${P.oai.describe} → ${body.ref}\n\n${body.revert ? `먼저 훅·수정 패치 ${body.revert.length}개를 뺌: ${rvSay(body.revert)}\n(패치 파일은 그대로 → 새 태그에서 다시 넣기. 빼고도 고친 파일이 남으면 태그를 바꾸지 않고 멈춤)\n\n` : ""}소스가 바뀌므로 다음에 전체 빌드가 필요 (수십 분)`,
-      worktree: `새 작업 폴더: ${body.dest || "(소스 옆 oai_" + (body.ref || "").replace(/[^\w.-]/g, "_") + ")"}\n태그: ${body.ref}\n\n저장소는 공유, 소스·빌드는 따로. 만든 뒤 "이 폴더 쓰기" → 전체 빌드`, clone: `소스 받기\n${body.url} ${body.ref}\n→ ${body.dest}`, build: body.quick ? "부분 빌드 (바뀐 소스만, nr-softmodem·nr-uesoftmodem)" : `OAI 빌드${body.deps ? " (의존 패키지 설치 포함)" : ""}${body.clean ? " (깨끗이)" : ""} — 수십 분`,
+    const say = { checkout: `${P.oai.dir}\n지금 ${P.oai.describe} → ${body.ref}\n\n${body.revert ? `먼저 훅·수정 패치 ${body.revert.length}개를 뺌: ${rvSay(body.revert)}\n(패치 파일은 그대로 → 새 태그에서 다시 넣기. 빼고도 고친 파일이 남으면 태그를 바꾸지 않고 멈춤)\n\n` : ""}소스가 바뀌므로 다음에 전체 빌드가 필요 (수십 분)\n(끝에 로그 문구 대조: 바꾸기 전 → 새 태그)`,
+      worktree: `새 작업 폴더: ${body.dest || "(소스 옆 oai_" + (body.ref || "").replace(/[^\w.-]/g, "_") + ")"}\n태그: ${body.ref}\n\n저장소는 공유, 소스·빌드는 따로. 만든 뒤 "이 폴더 쓰기" → 전체 빌드\n(끝에 로그 문구 대조: 지금 소스 → 새 태그)`,
+      logcheck: `로그 문구 미리 확인: 지금 소스(${P.oai.describe}) → ${body.ref}\n\n시험 스크립트가 읽는 OAI 로그 문구가 그 태그에서 사라졌는지 확인 (소스·빌드는 그대로, 수십 초)`, clone: `소스 받기\n${body.url} ${body.ref}\n→ ${body.dest}`, build: body.quick ? "부분 빌드 (바뀐 소스만, nr-softmodem·nr-uesoftmodem)" : `OAI 빌드${body.deps ? " (의존 패키지 설치 포함)" : ""}${body.clean ? " (깨끗이)" : ""} — 수십 분`,
       tracer: "T-tracer 빌드", apt: `설치: ${body.pkgs && body.pkgs.join(", ")}`, cn5g: { up: "코어망 올리기", down: "코어망 내리기 (돌고 있는 시험이 있으면 끊김)", status: "코어망 상태", init: "코어망 compose를 공용 폴더로 가져오기" }[body.act],
       hooks: body.tool === "*" && body.act === "revert" ? `훅·수정 패치 ${body.names.length}개 모두 빼기: ${rvSay(body.names)}\n이 폴더 소스에서만 뺌 (패치 파일은 그대로). 다시 빌드하기 전까지 실행 파일에는 남아 있음`
         : body.act === "port"

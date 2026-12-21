@@ -347,6 +347,7 @@ def prep_state(group, refresh=False, part='full'):
               compose=compose, shared_cn5g=shared, shared_exists=os.path.isdir(shared),
               cmake_cache=os.path.isfile(os.path.join(P.get('BUILD_DIR', ''), 'CMakeCache.txt')),
               cmake_gen=cmake_gen(P.get('BUILD_DIR', '')), ninja=bool(shutil.which('ninja')),
+              build_rev=rev_state(oai, P.get('BUILD_DIR', '')) if o['git'] else {},
               sources=SOURCES, apt_ok=sorted(APT_OK), user=REAL_USER, stale=stale_oai())
     st['timing'] = dict(total=round(time.time() - T0, 2), **TM)   # 느릴 때 어디서인지 (응답에는 늘 담김)
     if full and os.environ.get('PREP_TIMING'):   # 서버 터미널 출력은 PREP_TIMING=1 일 때만
@@ -362,6 +363,39 @@ def git(d, *a, limit=400000):
         return p.returncode, p.stdout[:limit] + ('\n… (잘림)' if len(p.stdout) > limit else ''), p.stderr.strip()
     except Exception as e:
         return 1, '', str(e)
+
+
+# 빌드한 커밋 기록: 전체 빌드가 끝나면 빌드 디렉터리에 그때의 HEAD를 적어 둠.
+# 태그를 바꾼 뒤 증분 빌드를 하면 빌드 중에 만들어지는 파일(T_messages에서 만든 헤더 등)이 예전 태그 것으로 남아
+# 실행 파일에 두 태그가 섞일 수 있음 (2026-12 w49→w35: record가 'local and remote T_messages.txt not identical'로 멈춤).
+# 그래서 커밋이 바뀌면 부분 빌드는 막고, 전체 빌드는 깨끗이(-c)로, 시험 시작도 막음.
+BUILT_REV = '.etrisat_built_rev'
+
+
+def rev_state(oai, bld):
+    """빌드한 커밋과 지금 소스 커밋. same: True 같음 / False 다름 / None 알 수 없음 (기록 없음 등)"""
+    try:
+        built = (open(os.path.join(bld, BUILT_REV)).read().split() or [''])[0]
+    except OSError:
+        built = ''
+    head = ''
+    if oai and os.path.isdir(oai):
+        rc, h, _ = git(oai, 'rev-parse', 'HEAD')
+        head = h.strip() if rc == 0 else ''
+    def desc(r):
+        if not r:
+            return ''
+        rc, d, _ = git(oai, 'describe', '--tags', '--always', r)
+        return (d.strip() if rc == 0 and d.strip() else r[:10])
+    return dict(built=built, head=head, same=(built == head) if built and head else None,
+                built_desc=desc(built), head_desc=desc(head), cache=os.path.isfile(os.path.join(bld, 'CMakeCache.txt')))
+
+
+def rev_mark_cmd(oai, bld):
+    """전체 빌드가 끝난 뒤 실행: 빌드한 커밋을 기록"""
+    q = shlex.quote
+    return (f'git -c safe.directory=\\* -C {q(oai)} rev-parse HEAD > {q(os.path.join(bld, BUILT_REV))}; '
+            f'echo "빌드한 커밋 기록: $(git -c safe.directory=\\* -C {q(oai)} describe --tags --always) → {os.path.join(bld, BUILT_REV)}"; ')
 
 
 MARK_RE = re.compile(r'\b[A-Z][A-Z0-9]*-DIAG\b')   # 시험용 훅 표지 (NTN-DIAG, REDCAP-DIAG, RN-DIAG …)
@@ -529,6 +563,7 @@ JOB_KINDS = {   # root가 필요한 것은 표시
     # 준비 작업 (3단계): 명령은 prep_cmd가 만듦
     'clone': dict(root=True, title='OAI 소스 받기'), 'build': dict(root=True, title='OAI 빌드'), 'tracer': dict(root=True, title='T-tracer 빌드'),
     'checkout': dict(root=True, title='OAI 태그 바꾸기'), 'worktree': dict(root=True, title='태그 작업 폴더 만들기'),
+    'logcheck': dict(root=True, title='로그 문구 확인'),
     'apt': dict(root=True, title='도구 설치'), 'cn5g': dict(root=True, title='코어망'), 'hooks': dict(root=True, title='시험용 훅'),
     'kill_stale': dict(root=True, title='남은 OAI 프로세스 정리'),
 }
@@ -685,6 +720,23 @@ URL_OK = re.compile(r'^(https?://|git@)[\w.@:/~+-]+$')
 REF_OK = re.compile(r'^[\w./+-]{0,100}$')
 
 
+CHECK_LOGS = os.path.join(os.path.dirname(HERE), 'common', 'check_logs.py')
+
+
+def logcheck_cmd(oai, base, new):
+    """로그 문구 대조 (common/check_logs.py git): 시험 스크립트가 읽는 OAI 로그 문구가 새 커밋에서 사라졌는지.
+    base·new는 셸에 그대로 들어가는 말 ("$old", HEAD, 따옴표 친 태그). ⚠가 있어도 작업은 성공으로 (안내만)"""
+    if not os.path.isfile(CHECK_LOGS):
+        return 'echo; echo "(common/check_logs.py 없음: 로그 문구 대조 건너뜀)"; '
+    q = shlex.quote
+    return ('echo; echo "== 로그 문구 대조: 시험 스크립트가 읽는 OAI 로그 문구가 새 소스에도 있는지 (common/check_logs.py)"; lc=0; '
+            + as_user(f'python3 {q(CHECK_LOGS)} git {q(oai)} {base} {new}') + ' || lc=$?; '
+            'if [ $lc = 0 ]; then echo "→ 바뀐 문구 없음"; '
+            'elif [ $lc = 1 ]; then echo; echo "→ ⚠ 위 문구를 읽는 시험 스크립트가 새 소스에서 그 사건을 못 알아볼 수 있음 (예: w49의 TUN·궤도·TA 로그)."; '
+            'echo "  시험 전에 그 줄의 정규식을 예전|새 문구 둘 다 받게 고칠 것. 확실히 하려면 짧은 시험 뒤: python3 common/check_logs.py run <기준 실행> <새 실행>"; '
+            'else echo "→ (대조 못 함: 위 메시지 확인)"; fi; ')
+
+
 def as_user(cmd):
     """원래 사용자로 실행 (sudo로 띄운 서버가 만든 파일이 root 소유가 되지 않도록)"""
     return f'sudo -u {shlex.quote(REAL_USER)} -H {cmd}' if IS_ROOT and REAL_USER and REAL_USER != 'root' else cmd
@@ -760,7 +812,7 @@ def prep_cmd(group, kind, body, I):
                        f'python3 {q(os.path.abspath(__file__))} --set-oai {q(dest)} ' + ' '.join(q(e) for e in envs)
                        + '; echo "소스가 바뀜 → 전체 빌드 필요. 필요한 훅은 빌드 전에 다시 넣기"')
         return sc, f'OAI 소스 받기 ({ref or url.rsplit("/", 1)[-1]})'
-    if kind in ('checkout', 'worktree'):   # git 저장소만 있으면 됨 (cmake_targets가 없는 커밋도)
+    if kind in ('checkout', 'worktree', 'logcheck'):   # git 저장소만 있으면 됨 (cmake_targets가 없는 커밋도)
         if not os.path.exists(os.path.join(oai, '.git')):
             return None, f'OAI git 저장소 없음: {oai}'
         ref = (body.get('ref') or '').strip()
@@ -769,6 +821,9 @@ def prep_cmd(group, kind, body, I):
         fetch = (as_user(f'git -C {q(oai)} fetch --tags origin') +
                  ' || echo "(fetch 실패 — 인터넷·원격 확인. 이미 받아 둔 태그로 계속)"; ')
         have = as_user(f'git -C {q(oai)} rev-parse -q --verify {q(ref + "^{commit}")}') + f' >/dev/null || {{ echo "없는 태그·브랜치: {ref}"; exit 1; }}; '
+        if kind == 'logcheck':   # 바꾸지 않고 확인만: 지금 소스(HEAD) → 그 태그
+            return (f'set -e; echo "== 로그 문구 미리 확인: {oai} 지금 $(git -c safe.directory=\\* -C {q(oai)} describe --tags --always) → {ref} (소스·빌드는 그대로)"; '
+                    + fetch + have + logcheck_cmd(oai, 'HEAD', q(ref))), f'로그 문구 확인 (→ {ref})'
         if kind == 'checkout':
             dirty = oai_dirty(oai)
             rv = revert_all_cmd(group, body.get('revert') or [], I) if dirty else ''   # [모두 빼고 태그 바꾸기]: 먼저 빼고, 그래도 남으면 멈춤
@@ -785,9 +840,11 @@ def prep_cmd(group, kind, body, I):
                          'echo "(빠진 훅·수정 패치는 빠진 그대로. 남은 것만 정리한 뒤 다시 [태그 바꾸기])"; exit 1; fi; '
                          'echo "== 모두 빠짐 → 태그 바꾸기"; ')
             sc = (f'set -e; echo "== 태그 바꾸기: {oai} → {ref}"; echo "지금: $(git -c safe.directory=\\* -C {q(oai)} describe --tags --always)"; ' + clean + fetch + have
+                  + f'old=$(git -c safe.directory=\\* -C {q(oai)} rev-parse HEAD); '   # 바꾸기 전 커밋 → 로그 문구 대조의 기준
                   + as_user(f'git -C {q(oai)} -c advice.detachedHead=false checkout {q(ref)}')
                   + f'; echo "바뀐 버전: $(git -c safe.directory=\\* -C {q(oai)} describe --tags --always)  $(git -c safe.directory=\\* -C {q(oai)} log -1 --format=\'%h %s\')"'
-                  + '; echo "소스가 바뀜 → 전체 빌드 필요 (부분 빌드로는 안 됨). 필요한 훅은 빌드 전에 다시 넣기"')
+                  + '; echo "소스가 바뀜 → 전체 빌드 필요 (부분 빌드로는 안 됨). 필요한 훅은 빌드 전에 다시 넣기"; '
+                  + logcheck_cmd(oai, '"$old"', 'HEAD'))
             return sc, f'OAI 태그 바꾸기 → {ref}'
         dest = (body.get('dest') or '').strip() or os.path.join(os.path.dirname(oai.rstrip('/')), 'oai_' + re.sub(r'[^\w.-]', '_', ref))
         if not dest.startswith('/') or '..' in dest:
@@ -797,26 +854,37 @@ def prep_cmd(group, kind, body, I):
         sc = (f'set -e; echo "== 작업 폴더 만들기: {ref} → {dest} (저장소 {oai} 공유)"; ' + fetch + have
               + as_user(f'git -C {q(oai)} worktree add --detach {q(dest)} {q(ref)}')
               + f'; echo "만든 폴더: {dest}  $(git -c safe.directory=\\* -C {q(dest)} describe --tags --always)"'
-              + '; echo "다음: 화면에서 이 폴더를 OAI 소스로 쓰기 → 전체 빌드 (빌드 결과는 이 폴더 안에 따로 생김)"')
+              + '; echo "다음: 화면에서 이 폴더를 OAI 소스로 쓰기 → 전체 빌드 (빌드 결과는 이 폴더 안에 따로 생김)"; '
+              + logcheck_cmd(oai, 'HEAD', q(ref)))   # 지금 소스(이 저장소의 HEAD) → 새 작업 폴더의 태그
         return sc, f'태그 작업 폴더 만들기 ({ref})'
     if not os.path.isdir(os.path.join(oai, 'cmake_targets')):
         return None, f'OAI 소스 없음: {oai} (먼저 소스 받기)'
     if kind == 'build' and body.get('quick'):   # 부분 빌드: 바뀐 소스만 다시 컴파일 (cmake 재구성 없이)
         if not os.path.isfile(os.path.join(bld, 'CMakeCache.txt')):
             return None, f'부분 빌드는 전체 빌드를 한 번 한 뒤에 (없음: {bld}/CMakeCache.txt)'
-        return quick_build(bld), '부분 빌드 (바뀐 파일만)'
+        return quick_build(bld, oai), '부분 빌드 (바뀐 파일만)'
     if kind == 'build':
         ct = os.path.join(oai, 'cmake_targets')
         sc = f'set -e; cd {q(ct)}; '
         if body.get('deps'):
             sc += 'echo "== 의존 패키지 설치 (./build_oai -I)"; ./build_oai -I; '
+        rs, force = rev_state(oai, bld), ''
+        if rs['cache'] and not body.get('clean'):   # 이미 빌드한 디렉터리: 커밋이 바뀌었거나 기록이 없으면 깨끗이
+            if rs['same'] is False:
+                force = f'태그(커밋)가 바뀜 — 빌드 {rs["built_desc"]} → 소스 {rs["head_desc"]}'
+            elif not rs['built']:
+                force = '이 빌드를 어느 커밋으로 했는지 기록이 없음'
+        clean = bool(body.get('clean') or force)
         gen = cmake_gen(bld)
-        if gen and bool(body.get('ninja')) != (gen == 'Ninja') and not body.get('clean'):
+        if gen and bool(body.get('ninja')) != (gen == 'Ninja') and not clean:
             return None, f'지금 빌드 디렉터리는 {gen}로 구성됨 — 바꾸려면 "깨끗이(-c)"도 체크 (cmake는 생성기를 바꿀 수 없음)'
-        opt = ('-c ' if body.get('clean') else '') + ('--ninja ' if body.get('ninja') else '')
+        opt = ('-c ' if clean else '') + ('--ninja ' if body.get('ninja') else '')
+        if force:
+            sc += f'echo "== 깨끗이(-c)로 빌드: {force} (예전 빌드의 중간 파일이 섞이지 않게)"; '
         sc += (f'echo "== 빌드 (./build_oai {opt}--gNB --nrUE -w SIMU)"; ./build_oai {opt}--gNB --nrUE -w SIMU; '
+               + rev_mark_cmd(oai, bld) +
                f'chown -R {q(REAL_USER)}: {q(os.path.join(ct, "ran_build"))} 2>/dev/null || true; ls -la {q(bld)}/nr-softmodem {q(bld)}/nr-uesoftmodem')
-        return sc, 'OAI 빌드' + (' (의존 패키지 포함)' if body.get('deps') else '') + (' (깨끗이)' if body.get('clean') else '')
+        return sc, 'OAI 빌드' + (' (의존 패키지 포함)' if body.get('deps') else '') + (' (깨끗이)' if clean else '')
     if kind == 'tracer':
         td = os.path.join(oai, 'common/utils/T/tracer')
         sc = f'set -e; ' + as_user(f'make -C {q(td)} record replay textlog macpdu2wireshark') + f'; ls -la {q(td)}/record {q(td)}/replay {q(td)}/textlog {q(td)}/macpdu2wireshark'
@@ -833,8 +901,10 @@ def cmake_gen(bld):
         return ''
 
 
-def quick_build(bld):
+def quick_build(bld, oai):
     """nr-softmodem·nr-uesoftmodem·rfsimulator(librfsimulator.so)만 다시 링크 (바뀐 .c만 컴파일). 훅을 넣거나 뺀 뒤에 씀.
+    빌드한 커밋(BUILT_REV)과 지금 소스 커밋이 다르면 하지 않음 (태그를 바꾼 뒤에는 전체 빌드를 깨끗이).
+    기록이 없으면 경고만 하고 진행하며, 기록은 새로 만들지 않음 (어느 커밋의 빌드인지 모르므로).
     cmake --build는 그 디렉터리를 구성한 도구(ninja 또는 make)를 그대로 부름.
     ninja면 먼저 '다시 컴파일할 파일 수'와 원인이 된 헤더를 보여 줌: 헤더(.h)를 고친 훅은 그 헤더를 쓰는 .c가 모두 다시 컴파일되어 전체 빌드처럼 길어짐"""
     q = shlex.quote
@@ -854,7 +924,14 @@ def quick_build(bld):
                'if [ "${n:-0}" -gt 1000 ]; then echo "   → 전체 빌드에 가까움: 위 원인 확인 (컴파일 명령이 바뀜 = 다른 옵션으로 빌드한 적이 있음, '
                '결과 파일 없음 = 빌드 디렉터리가 비었거나 다른 곳)"; '
                'elif [ "${n:-0}" -gt 200 ]; then echo "   → 많음: 헤더(.h)를 고친 훅이면 그 헤더를 include하는 .c가 모두 다시 컴파일됨"; fi; ')
-    return (f'set -e; echo "== 부분 빌드 ({gen or "?"}): cmake --build {bld} --target nr-softmodem nr-uesoftmodem rfsimulator"; ' + pre +
+    gs = f'git -c safe.directory=\\* -C {q(oai)}'
+    guard = (f'h=$({gs} rev-parse HEAD); b=$(cat {q(os.path.join(bld, BUILT_REV))} 2>/dev/null | head -1 || true); '
+             'if [ -n "$b" ] && [ "$b" != "$h" ]; then '
+             f'echo "✗ 부분 빌드 안 함: 빌드는 $({gs} describe --tags --always $b 2>/dev/null || echo ${{b:0:10}}), 소스는 $({gs} describe --tags --always)"; '
+             'echo "  태그를 바꾼 뒤 부분 빌드를 하면 빌드 중에 만들어지는 파일(T_messages 등)이 예전 태그 것으로 남아 실행 파일에 섞임"; '
+             'echo "  → [OAI 빌드]로 전체 빌드 (깨끗이(-c)가 자동으로 붙음)"; exit 1; fi; '
+             'if [ -z "$b" ]; then echo "⚠ 빌드한 커밋 기록 없음 (이 기능 전에 빌드함): 태그를 바꾼 적이 있으면 [OAI 빌드]로 한 번 깨끗이 빌드"; fi; ')
+    return (f'set -e; echo "== 부분 빌드 ({gen or "?"}): cmake --build {bld} --target nr-softmodem nr-uesoftmodem rfsimulator"; ' + guard + pre +
             f'cmake --build {q(bld)} --target nr-softmodem nr-uesoftmodem rfsimulator --parallel "$(nproc)"; '
             f'chown -R {q(REAL_USER)}: {q(bld)} 2>/dev/null || true; ls -la {q(bld)}/nr-softmodem {q(bld)}/nr-uesoftmodem')
 
@@ -917,7 +994,7 @@ def prep_cmd2(group, kind, body, I):
         sc = f'set -e; {env} bash {q(tl["tool"])} {act} {" ".join(names)}'
         bld = P.get('BUILD_DIR', '')
         if body.get('build') and os.path.isfile(os.path.join(bld, 'CMakeCache.txt')):
-            sc += '; ' + quick_build(bld)
+            sc += '; ' + quick_build(bld, P.get('OAI_DIR', ''))
         return sc, f'{"수정 패치" if all(n.startswith("fix_") for n in names) else "시험용 훅"} {"넣기" if act == "apply" else "빼기"} ({tl["name"]} {" ".join(names)})' + (' + 부분 빌드' if body.get('build') else '')
     raise ValueError(kind)
 ENV_OK = re.compile(r'^[A-Z][A-Z0-9_]{1,40}$')
@@ -1043,11 +1120,16 @@ def job_start(group, kind, phases=None, envs=None, body=None):
         I = info(group, True)
         extra, title = [], K['title']
         if 'args' not in K:   # 준비 작업
-            sc_, t_ = (prep_cmd if kind in ('clone', 'build', 'tracer', 'checkout', 'worktree') else prep_cmd2)(group, kind, body or {}, I)
+            sc_, t_ = (prep_cmd if kind in ('clone', 'build', 'tracer', 'checkout', 'worktree', 'logcheck') else prep_cmd2)(group, kind, body or {}, I)
             if sc_ is None:
                 return None, t_
             return job_spawn(group, kind, ['bash', '-c', sc_], t_, sc, {}, I)
         if kind == 'run':
+            P_ = I.get('paths') or {}
+            rs = rev_state(P_.get('OAI_DIR', ''), P_.get('BUILD_DIR', ''))
+            if rs['same'] is False:   # 실행 파일이 지금 소스와 다른 커밋: 결과가 어느 태그의 것인지 알 수 없음
+                return None, (f'실행 파일은 {rs["built_desc"]}로 빌드했는데 소스는 {rs["head_desc"]} — '
+                              '환경 탭에서 [OAI 빌드]로 다시 빌드한 뒤 시작 (깨끗이(-c)가 자동으로 붙음)')
             ids = [p['id'] for p in I.get('phases', [])]
             phases = [p for p in (phases or []) if p]
             bad = [p for p in phases if p not in ids]

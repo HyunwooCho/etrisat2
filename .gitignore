@@ -22,6 +22,7 @@
 !/common/fix_tool.py
 !/common/fix_port_conflict.py
 !/common/readme_results.py
+!/common/check_logs.py
 
 # ---- cn5g (루트 하나만; 그룹 폴더의 cn5g 사본은 안 올림) ----
 !/cn5g/
