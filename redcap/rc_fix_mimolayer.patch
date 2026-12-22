@@ -2,194 +2,91 @@
 # kind: fix
 # mark: RCFIX-DIAG
 # title: RC-09 RedCap MIMO layer
-# base: 1143f7500e5e5a9cd258148f8429230cc2759554 (2026.w37)
-# ported-from: ceccfc8ffa4340d5bdc08a9fc84d2e6ab3f9472c (2026.w35)
+# base: 62a0a27fb4172bf314f7e32a840c1b32b765bc43 (2026.w49)
+# ported-from: 1143f7500e5e5a9cd258148f8429230cc2759554 (2026.w37)
 # bins: nr-softmodem
-# env: OAI 2026.w35에서 직접 수정한 것을 fix_tool.py extract로 옮김. 다른 버전에는 port로 맞춤
+# env: w42(13dbebdb62)부터 upstream이 FeatureSet ID로 셀(SCS·BW)에 맞는 per-CC 레이어 보고를 찾음 → 이 판은 RedCap 규칙만: 보고가 없으면 1레이어 (일반 UE는 2). w35·w37은 .port_backup의 예전 판
 --- a/openair2/LAYER2/NR_MAC_gNB/mac_rrc_dl_handler.c
 +++ b/openair2/LAYER2/NR_MAC_gNB/mac_rrc_dl_handler.c
-@@ -748,7 +748,7 @@ void ue_context_setup_request(const f1ap_ue_context_setup_req_t *req)
+@@ -800,7 +800,7 @@ void ue_context_setup_request(const f1ap_ue_context_setup_req_t *req)
    if (ue_cap != NULL && cg_configinfo == NULL) {
      // store the new UE capabilities, and update the cellGroupConfig
      // only to be done if we did not already update through the cg_configinfo
--    update_cellGroupConfig(new_CellGroup, UE->uid, UE->capability, cell, scc);
-+    update_cellGroupConfig(new_CellGroup, UE->uid, UE->capability, UE->is_redcap, cell, scc);  // RCFIX-DIAG
+-    update_cellGroupConfig(new_CellGroup, UE->uid, UE->capability, &UE->uecap_fs_ids, cell, scc);
++    update_cellGroupConfig(new_CellGroup, UE->uid, UE->is_redcap, UE->capability, &UE->uecap_fs_ids, cell, scc);  // RCFIX-DIAG
    }
+   ASN_STRUCT_FREE(asn_DEF_NR_CellGroupConfig, source_cg);
  
-   /* During re-establishment, prepare CellGroupConfig for UE Context Setup response.
-@@ -891,7 +891,7 @@ void ue_context_modification_request(const f1ap_ue_context_mod_req_t *req)
-     ASN_STRUCT_FREE(asn_DEF_NR_UE_NR_Capability, UE->capability);
-     UE->capability = ue_cap;
+@@ -979,7 +979,7 @@ void ue_context_modification_request(const f1ap_ue_context_mod_req_t *req)
+     NR_FrequencyInfoDL_t *frequencyInfoDL = scc->downlinkConfigCommon->frequencyInfoDL;
+     UE->uecap_fs_ids = feature_set_ids_handler(ue_cap, frequencyInfoDL, IS_SA_MODE(get_softmodem_params()) ? NR_SA : EN_DC);
      LOG_I(NR_MAC, "UE %04x: received capabilities, updating CellGroupConfig\n", UE->rnti);
--    update_cellGroupConfig(new_CellGroup, UE->uid, UE->capability, cell, scc);
-+    update_cellGroupConfig(new_CellGroup, UE->uid, UE->capability, UE->is_redcap, cell, scc);  // RCFIX-DIAG
+-    update_cellGroupConfig(new_CellGroup, UE->uid, UE->capability, &UE->uecap_fs_ids, cell, scc);
++    update_cellGroupConfig(new_CellGroup, UE->uid, UE->is_redcap, UE->capability, &UE->uecap_fs_ids, cell, scc);  // RCFIX-DIAG
    }
  
    /* 3GPP TS 38.473 Clause 8.3.4: If gNB-DU Configuration Query is present, include CellGroupConfig
 --- a/openair2/LAYER2/NR_MAC_gNB/nr_radio_config.c
 +++ b/openair2/LAYER2/NR_MAC_gNB/nr_radio_config.c
-@@ -640,32 +640,93 @@ static void config_csiim(int do_csirs,
- }
- 
- 
--long ue_supported_dl_layers(const NR_ServingCellConfigCommon_t *scc, const NR_UE_NR_Capability_t *uecap)
-+// maximum channel bandwidth (MHz) indicated by supportedBandwidthDL/UL (TS 38.306)  // RCFIX-DIAG
-+static int supported_bw_max_mhz(const NR_SupportedBandwidth_t *bw)  // RCFIX-DIAG
- {
--  NR_SCS_SpecificCarrier_t *scs_carrier = scc->downlinkConfigCommon->frequencyInfoDL->scs_SpecificCarrierList.list.array[0];
--  int band = *scc->downlinkConfigCommon->frequencyInfoDL->frequencyBandList.list.array[0];
--  const frequency_range_t freq_range = get_freq_range_from_band(band);
--  const int scs = scs_carrier->subcarrierSpacing;
--  const int bw_size = scs_carrier->carrierBandwidth;
--  NR_FeatureSets_t *fs = uecap ? uecap->featureSets : NULL;
--  if (fs) {
--    const int bw_mhz = get_supported_bw_mhz(freq_range, get_supported_band_index(scs, freq_range, bw_size));
--    // go through UL feature sets and look for one with current SCS
--    for (int i = 0; i < fs->featureSetsDownlinkPerCC->list.count; i++) {
--      NR_FeatureSetDownlinkPerCC_t *dl_fs = fs->featureSetsDownlinkPerCC->list.array[i];
--      if (scs == dl_fs->supportedSubcarrierSpacingDL &&
--          supported_bw_comparison(bw_mhz, &dl_fs->supportedBandwidthDL, dl_fs->channelBW_90mhz) &&
--          dl_fs->maxNumberMIMO_LayersPDSCH) {
--        return (2 << *dl_fs->maxNumberMIMO_LayersPDSCH);
-+  static const int fr1_mhz[] = {5, 10, 15, 20, 25, 30, 40, 50, 60, 80, 100};  // RCFIX-DIAG
-+  static const int fr2_mhz[] = {50, 100, 200, 400};  // RCFIX-DIAG
-+  if (bw->present == NR_SupportedBandwidth_PR_fr1)  // RCFIX-DIAG
-+    return fr1_mhz[bw->choice.fr1];  // RCFIX-DIAG
-+  if (bw->present == NR_SupportedBandwidth_PR_fr2)  // RCFIX-DIAG
-+    return fr2_mhz[bw->choice.fr2];  // RCFIX-DIAG
-+  return -1;  // RCFIX-DIAG
-+}  // RCFIX-DIAG
-+// RCFIX-DIAG
-+// RCFIX-DIAG
-+// PDSCH layers the UE reports for this serving cell (TS 38.331 FeatureSets, TS 38.306):  // RCFIX-DIAG
-+// supportedBandCombinationList (single band = cell band) -> featureSetCombination  // RCFIX-DIAG
-+// -> FeatureSetsPerBand -> downlinkSetNR -> FeatureSetDownlink -> featureSetListPerDownlinkCC  // RCFIX-DIAG
-+// -> FeatureSetDownlinkPerCC with the cell SCS and supportedBandwidthDL >= cell bandwidth  // RCFIX-DIAG
-+// returns: >0 reported layers (max over alternatives), 0 applicable entry without layer report, -1 path not found  // RCFIX-DIAG
-+static int ue_dl_layers_from_fsc(const NR_UE_NR_Capability_t *uecap, long band, long scs, int bw_mhz)  // RCFIX-DIAG
-+{  // RCFIX-DIAG
-+  const NR_FeatureSets_t *fs = uecap->featureSets;  // RCFIX-DIAG
-+  const NR_BandCombinationList_t *bcl = uecap->rf_Parameters.supportedBandCombinationList;  // RCFIX-DIAG
-+  if (!fs || !fs->featureSetsDownlink || !fs->featureSetsDownlinkPerCC || !bcl || !uecap->featureSetCombinations)  // RCFIX-DIAG
-+    return -1;  // RCFIX-DIAG
-+  int found = -1;  // RCFIX-DIAG
-+  for (int i = 0; i < bcl->list.count; i++) {  // RCFIX-DIAG
-+    const NR_BandCombination_t *bc = bcl->list.array[i];  // RCFIX-DIAG
-+    if (bc->bandList.list.count != 1) // serving cell only, no CA  // RCFIX-DIAG
-+      continue;  // RCFIX-DIAG
-+    const NR_BandParameters_t *bp = bc->bandList.list.array[0];  // RCFIX-DIAG
-+    if (bp->present != NR_BandParameters_PR_nr || bp->choice.nr->bandNR != band)  // RCFIX-DIAG
-+      continue;  // RCFIX-DIAG
-+    const long fsc_id = bc->featureSetCombination; // 0-based  // RCFIX-DIAG
-+    if (fsc_id < 0 || fsc_id >= uecap->featureSetCombinations->list.count)  // RCFIX-DIAG
-+      continue;  // RCFIX-DIAG
-+    const NR_FeatureSetCombination_t *fsc = uecap->featureSetCombinations->list.array[fsc_id];  // RCFIX-DIAG
-+    if (fsc->list.count < 1)  // RCFIX-DIAG
-+      continue;  // RCFIX-DIAG
-+    const NR_FeatureSetsPerBand_t *fspb = fsc->list.array[0]; // same position as the band in bandList  // RCFIX-DIAG
-+    for (int a = 0; a < fspb->list.count; a++) {  // RCFIX-DIAG
-+      const NR_FeatureSet_t *set = fspb->list.array[a];  // RCFIX-DIAG
-+      if (set->present != NR_FeatureSet_PR_nr)  // RCFIX-DIAG
-+        continue;  // RCFIX-DIAG
-+      const long dl_id = set->choice.nr->downlinkSetNR; // 1-based, 0 = no DL  // RCFIX-DIAG
-+      if (dl_id < 1 || dl_id > fs->featureSetsDownlink->list.count)  // RCFIX-DIAG
-+        continue;  // RCFIX-DIAG
-+      const NR_FeatureSetDownlink_t *dl = fs->featureSetsDownlink->list.array[dl_id - 1];  // RCFIX-DIAG
-+      for (int c = 0; c < dl->featureSetListPerDownlinkCC.list.count; c++) {  // RCFIX-DIAG
-+        const long cc_id = *dl->featureSetListPerDownlinkCC.list.array[c]; // 1-based  // RCFIX-DIAG
-+        if (cc_id < 1 || cc_id > fs->featureSetsDownlinkPerCC->list.count)  // RCFIX-DIAG
-+          continue;  // RCFIX-DIAG
-+        const NR_FeatureSetDownlinkPerCC_t *pcc = fs->featureSetsDownlinkPerCC->list.array[cc_id - 1];  // RCFIX-DIAG
-+        if (pcc->supportedSubcarrierSpacingDL != scs)  // RCFIX-DIAG
-+          continue;  // RCFIX-DIAG
-+        if (bw_mhz == 90 ? !pcc->channelBW_90mhz : bw_mhz > supported_bw_max_mhz(&pcc->supportedBandwidthDL))  // RCFIX-DIAG
-+          continue;  // RCFIX-DIAG
-+        // MIMO-LayersDL: twoLayers(0), fourLayers(1), eightLayers(2)  // RCFIX-DIAG
-+        const int l = pcc->maxNumberMIMO_LayersPDSCH ? 2 << *pcc->maxNumberMIMO_LayersPDSCH : 0;  // RCFIX-DIAG
-+        if (l > found)  // RCFIX-DIAG
-+          found = l;  // RCFIX-DIAG
-       }
-     }
-   }
--  return -1;
-+  return found;  // RCFIX-DIAG
-+}  // RCFIX-DIAG
-+// RCFIX-DIAG
-+// RCFIX-DIAG
-+long ue_supported_dl_layers(const NR_ServingCellConfigCommon_t *scc, const NR_UE_NR_Capability_t *uecap)  // RCFIX-DIAG
-+{  // RCFIX-DIAG
-+  if (!uecap)  // RCFIX-DIAG
-+    return -1;  // RCFIX-DIAG
-+  NR_SCS_SpecificCarrier_t *scs_carrier = scc->downlinkConfigCommon->frequencyInfoDL->scs_SpecificCarrierList.list.array[0];  // RCFIX-DIAG
-+  const long band = *scc->downlinkConfigCommon->frequencyInfoDL->frequencyBandList.list.array[0];  // RCFIX-DIAG
-+  const frequency_range_t freq_range = get_freq_range_from_band(band);  // RCFIX-DIAG
-+  const long scs = scs_carrier->subcarrierSpacing;  // RCFIX-DIAG
-+  const int bw_mhz = get_supported_bw_mhz(freq_range, get_supported_band_index(scs, freq_range, scs_carrier->carrierBandwidth));  // RCFIX-DIAG
-+  const int l = ue_dl_layers_from_fsc(uecap, band, scs, bw_mhz);  // RCFIX-DIAG
-+  if (l < 0)  // RCFIX-DIAG
-+    LOG_D(NR_MAC, "no band combination / feature set for band n%ld, SCS %ld, %d MHz in UE capability\n", band, scs, bw_mhz);  // RCFIX-DIAG
-+  return l > 0 ? l : -1; // 0 (entry without layer report) and -1 keep the caller fallback: RedCap 1, others 2  // RCFIX-DIAG
- }
- 
-+// RCFIX-DIAG
- static void set_dl_maxmimolayers(NR_PDSCH_ServingCellConfig_t *pdsch_servingcellconfig,
+@@ -676,6 +676,7 @@ static void set_dl_maxmimolayers(NR_PDSCH_ServingCellConfig_t *pdsch_servingcell
                                   const NR_ServingCellConfigCommon_t *scc,
                                   const NR_UE_NR_Capability_t *uecap,
+                                  int dl_id,
 +                                 bool redcap,  // RCFIX-DIAG
                                   int maxMIMO_layers)
  {
    if(!pdsch_servingcellconfig->ext1)
-@@ -674,7 +735,7 @@ static void set_dl_maxmimolayers(NR_PDSCH_ServingCellConfig_t *pdsch_servingcell
+@@ -684,7 +685,8 @@ static void set_dl_maxmimolayers(NR_PDSCH_ServingCellConfig_t *pdsch_servingcell
      pdsch_servingcellconfig->ext1->maxMIMO_Layers = calloc(1, sizeof(*pdsch_servingcellconfig->ext1->maxMIMO_Layers));
  
-   long l = ue_supported_dl_layers(scc, uecap);
+   long l = ue_supported_dl_layers(scc, uecap, dl_id);
 -  long ue_supported_layers = l > 1 ? l : 2; // min UE supported layers = 2
-+  long ue_supported_layers = redcap ? (l > 0 ? l : 1) : (l > 1 ? l : 2); // min 2, RedCap min 1  // RCFIX-DIAG
++  // RedCap: no maxNumberMIMO-LayersPDSCH for this cell -> 1 layer (1Rx RedCap, TS 38.306); others: min 2  // RCFIX-DIAG
++  long ue_supported_layers = redcap ? (l > 0 ? l : 1) : (l > 1 ? l : 2);  // RCFIX-DIAG
    if (maxMIMO_layers == -1) 
      *pdsch_servingcellconfig->ext1->maxMIMO_Layers = min(NR_MAX_SUPPORTED_DL_LAYERS, ue_supported_layers);
    else 
-@@ -3621,7 +3682,7 @@ static NR_SpCellConfig_t *get_initial_SpCellConfig(int uid,
+@@ -3634,7 +3636,7 @@ static NR_SpCellConfig_t *get_initial_SpCellConfig(int uid,
    pdsch_servingcellconfig->xOverhead = NULL;
    asn1cCallocOne(pdsch_servingcellconfig->nrofHARQ_ProcessesForPDSCH, NR_PDSCH_ServingCellConfig__nrofHARQ_ProcessesForPDSCH_n16);
    pdsch_servingcellconfig->pucch_Cell = NULL;
--  set_dl_maxmimolayers(pdsch_servingcellconfig, scc, NULL, configuration->maxMIMO_layers);
-+  set_dl_maxmimolayers(pdsch_servingcellconfig, scc, NULL, redcap, configuration->maxMIMO_layers);  // RCFIX-DIAG
+-  set_dl_maxmimolayers(pdsch_servingcellconfig, scc, NULL, 0, configuration->maxMIMO_layers);
++  set_dl_maxmimolayers(pdsch_servingcellconfig, scc, NULL, 0, redcap, configuration->maxMIMO_layers);  // RCFIX-DIAG
  
    uint64_t bitmap = get_ssb_bitmap(scc);
    int first_active_bwp = 0;
-@@ -3932,6 +3993,7 @@ NR_CellGroupConfig_t *update_cellGroupConfig_for_reconfig(NR_CellGroupConfig_t *
+@@ -4017,6 +4019,7 @@ void release_stale_ho_source_bwps(NR_ServingCellConfig_t *target_cd, const NR_Se
+ 
  void update_cellGroupConfig(NR_CellGroupConfig_t *cellGroupConfig,
                              const int uid,
-                             const NR_UE_NR_Capability_t *uecap,
 +                            const bool redcap,  // RCFIX-DIAG
+                             const NR_UE_NR_Capability_t *uecap,
+                             const NR_feature_set_ids_t *fs_ids,
                              const nr_cell_sched_t *cell,
-                             const NR_ServingCellConfigCommon_t *scc)
- {
-@@ -3946,7 +4008,7 @@ void update_cellGroupConfig(NR_CellGroupConfig_t *cellGroupConfig,
+@@ -4033,7 +4036,7 @@ void update_cellGroupConfig(NR_CellGroupConfig_t *cellGroupConfig,
    NR_SpCellConfig_t *SpCellConfig = cellGroupConfig->spCellConfig;
    NR_ServingCellConfig_t *spCellConfigDedicated = SpCellConfig->spCellConfigDedicated;
    NR_PDSCH_ServingCellConfig_t *pdsch_servingcellconfig = spCellConfigDedicated->pdsch_ServingCellConfig->choice.setup;
--  set_dl_maxmimolayers(pdsch_servingcellconfig, scc, uecap, configuration->maxMIMO_layers);
-+  set_dl_maxmimolayers(pdsch_servingcellconfig, scc, uecap, redcap, configuration->maxMIMO_layers);  // RCFIX-DIAG
+-  set_dl_maxmimolayers(pdsch_servingcellconfig, scc, uecap, fs_ids->dl_feature_set_percc_id, configuration->maxMIMO_layers);
++  set_dl_maxmimolayers(pdsch_servingcellconfig, scc, uecap, fs_ids->dl_feature_set_percc_id, redcap, configuration->maxMIMO_layers);  // RCFIX-DIAG
  
    if (configuration->disable_harq) {
      if (!pdsch_servingcellconfig->ext3)
-@@ -4198,7 +4260,7 @@ NR_CellGroupConfig_t *get_default_secondaryCellGroup(const NR_ServingCellConfigC
-   pdsch_servingcellconfig->xOverhead = NULL;
-   asn1cCallocOne(pdsch_servingcellconfig->nrofHARQ_ProcessesForPDSCH, NR_PDSCH_ServingCellConfig__nrofHARQ_ProcessesForPDSCH_n16);
-   pdsch_servingcellconfig->pucch_Cell = NULL;
--  set_dl_maxmimolayers(pdsch_servingcellconfig, servingcellconfigcommon, uecap, configuration->maxMIMO_layers);
-+  set_dl_maxmimolayers(pdsch_servingcellconfig, servingcellconfigcommon, uecap, false, configuration->maxMIMO_layers);  // RCFIX-DIAG
+@@ -4294,6 +4297,7 @@ NR_CellGroupConfig_t *get_default_secondaryCellGroup(const NR_ServingCellConfigC
+                        servingcellconfigcommon,
+                        uecap,
+                        fs_ids->dl_feature_set_percc_id,
++                       false, // NSA secondary cell group: RedCap is SA only  // RCFIX-DIAG
+                        configuration->maxMIMO_layers);
    pdsch_servingcellconfig->ext1->processingType2Enabled = NULL;
    if (configuration->disable_harq) {
-     if (!pdsch_servingcellconfig->ext3)
 --- a/openair2/LAYER2/NR_MAC_gNB/nr_radio_config.h
 +++ b/openair2/LAYER2/NR_MAC_gNB/nr_radio_config.h
-@@ -84,6 +84,7 @@ NR_CellGroupConfig_t *get_initial_cellGroupConfig(int uid,
+@@ -86,6 +86,7 @@ NR_CellGroupConfig_t *get_initial_cellGroupConfig(int uid,
+                                                   int ssb_index);
  void update_cellGroupConfig(NR_CellGroupConfig_t *cellGroupConfig,
                              const int uid,
-                             const NR_UE_NR_Capability_t *uecap,
 +                            const bool redcap,  // RCFIX-DIAG
+                             const NR_UE_NR_Capability_t *uecap,
+                             const NR_feature_set_ids_t *fs_ids,
                              const nr_cell_sched_t *cell,
-                             const NR_ServingCellConfigCommon_t *scc);
- int encode_cellGroupConfig(NR_CellGroupConfig_t *cellGroupConfig, uint8_t *buffer, int max_buffer_size);
