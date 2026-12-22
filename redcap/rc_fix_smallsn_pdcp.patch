@@ -2,8 +2,8 @@
 # kind: fix
 # mark: RCFIX-DIAG
 # title: RC-12 RedCap small PDCP SN (12비트)
-# base: 1143f7500e5e5a9cd258148f8429230cc2759554 (2026.w37)
-# ported-from: ceccfc8ffa4340d5bdc08a9fc84d2e6ab3f9472c (2026.w35)
+# base: 62a0a27fb4172bf314f7e32a840c1b32b765bc43 (2026.w49)
+# ported-from: 1143f7500e5e5a9cd258148f8429230cc2759554 (2026.w37)
 # bins: nr-softmodem
 # env: OAI 2026.w35에서 직접 수정한 것을 fix_tool.py extract로 옮김. 다른 버전에는 port로 맞춤
 --- a/openair2/RRC/NR/rrc_gNB_radio_bearers.c

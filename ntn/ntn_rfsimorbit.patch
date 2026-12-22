@@ -1,16 +1,29 @@
 # ntn-hook — ntn_hooks.sh가 읽는 머리말 (git apply는 무시). 더하는 줄은 모두 표지 NTN-DIAG
 # title: r3 (RN-06) rfsim 위성 궤도 시작점 공유 — 여러 UE가 같은 위성을 보게 (rfsim 결함 우회, duranta-project/openairinterface5g #692)
-# base: ceccfc8ffa4340d5bdc08a9fc84d2e6ab3f9472c (2026.w35)
 # bins: librfsimulator.so
 # env: OAI_TEST_RFSIM_COMMON_ORBIT=1   rfsim 채널 모델의 궤도 시작점(start_TS)을 연결 시각 대신 0으로 → 모든 UE·gNB 채널이 같은 궤도 위상
+# base: 62a0a27fb4172bf314f7e32a840c1b32b765bc43 (2026.w49)
+# ported-from: ceccfc8ffa4340d5bdc08a9fc84d2e6ab3f9472c (2026.w35)
 # env: (없으면 OAI 원래 동작: 연결마다 그 순간을 패스 시작으로 잡음. NT 시험의 '연결마다 시작 앙각 0°' 전제는 이 동작)
 # env: 왜: 채널 모델마다 궤도 위상이 다르면 gNB 쪽 모델들이 SIB19·TA·Doppler 기준(nr_update_sib19)을 번갈아 덮어써, 마지막에 쓰지 않은 UE(먼저 붙은 UE)의 상향 동기가 깨짐
 # env: gNB·UE가 함께 쓰는 librfsimulator.so에 들어감 → cmake --build … --target rfsimulator
 --- a/radio/rfsimulator/simulator.cpp
 +++ b/radio/rfsimulator/simulator.cpp
-@@ -891,1 +891,1 @@
+@@ -898,7 +898,7 @@ static int startClient(openair0_device_t *device)
+   t->nextRxTstamp = b->lastReceivedTS;
+   LOG_D(HW, "Client got first timestamp: starting at %lu\n", t->nextRxTstamp);
+   if (b->channel_model)
 -    b->channel_model->start_TS = t->nextRxTstamp;
 +    b->channel_model->start_TS = getenv("OAI_TEST_RFSIM_COMMON_ORBIT") ? 0 : t->nextRxTstamp;  // NTN-DIAG RN-06: 모든 UE 같은 궤도 시작점 (duranta #692)
-@@ -1016,1 +1016,1 @@
+   return 0;
+ }
+ 
+@@ -1027,7 +1027,7 @@ static bool add_client(rfsimulator_state_t *t)
+   fullwrite(conn_sock, v, sizeof(v), t);
+ 
+   if (new_buf->channel_model)
 -    new_buf->channel_model->start_TS = t->lastWroteTS;
 +    new_buf->channel_model->start_TS = getenv("OAI_TEST_RFSIM_COMMON_ORBIT") ? 0 : t->lastWroteTS;  // NTN-DIAG RN-06: 모든 UE 같은 궤도 시작점 (duranta #692)
+   mutexunlock(t->Sockmutex);
+   return true;
+ }

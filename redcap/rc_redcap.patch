@@ -1,57 +1,60 @@
 # rc-hook — rc_hooks.sh가 읽는 머리말 (git apply는 무시). 더하는 줄은 모두 표지 REDCAP-DIAG
 # title: --redcap (RC-07) nrUE 옵션 — Msg3/MsgA CCCH에 RedCap LCID 35
-# base: ceccfc8ffa4340d5bdc08a9fc84d2e6ab3f9472c (2026.w35)
 # bins: nr-uesoftmodem
 # binstr: Use RedCap CCCH LCID (35) in Msg3/MsgA
+# base: 62a0a27fb4172bf314f7e32a840c1b32b765bc43 (2026.w49)
+# ported-from: ceccfc8ffa4340d5bdc08a9fc84d2e6ab3f9472c (2026.w35)
 # env: 실행 옵션 nr-uesoftmodem --redcap (환경 변수 아님). redcap_test.sh는 RedCap UE에 UE_EXTRA_R=--redcap이 기본
 # env: 없으면 OAI 원래 동작: Msg3 CCCH LCID 52 (UL_SCH_LCID_CCCH_48_BITS). 있으면 35 (UL_SCH_LCID_CCCH_48_BITS_REDCAP)
 --- a/executables/nr-ue.c
 +++ b/executables/nr-ue.c
-@@ -1089,5 +1089,6 @@ void init_NR_UE(int nb_inst, char *uecap_file, char *reconfig_file, char *rbconf
+@@ -1385,6 +1385,7 @@ void init_NR_UE(int nb_inst, char *uecap_file, char *reconfig_file, char *rbconf
    for (int instance_id = 0; instance_id < nb_inst; instance_id++) {
      NR_UE_RRC_INST_t* rrc = nr_rrc_init_ue(uecap_file, instance_id, get_nrUE_params()->nb_antennas_tx);
-     NR_UE_MAC_INST_t *mac = nr_l2_init_ue(instance_id, numerology);
+     NR_UE_MAC_INST_t *mac = nr_l2_init_ue(instance_id, numerology, rx2tx);
 +    mac->redcap = get_nrUE_params()->redcap;  // REDCAP-DIAG
  
      nr_rrc_set_mac_queue(instance_id, &mac->input_nf);
+     mac->if_module = nr_ue_if_module_init(instance_id);
 --- a/executables/nr-uesoftmodem.h
 +++ b/executables/nr-uesoftmodem.h
-@@ -34,6 +34,7 @@ extern uint16_t ue_id_g;
-   "entries; omit for no affinity\n"
- #define  CONFIG_HLP_EXTRA_PDU_ID           "ID of an additional PDU session to configure alongside default PDU session\n"
- #define  CONFIG_HLP_DISABLE_BLIND_SEARCH   "Disable blind search for UE searches by neighboring cells\n"
+@@ -38,6 +38,7 @@ extern uint16_t ue_id_g;
+ #define  CONFIG_HLP_PDSCH_MIMO_RX         "multi-layer PDSCH receiver: mmse (default), ml (2-layer QPSK..64QAM), lbest (2-layer up to 256QAM)\n"
+ #define  CONFIG_HLP_RX2TX                  "Defines ue capability in slots to produce an UL feedback from its relative DL meassage (DCI->ULSCH or PDSCH->PUCCH)"
+ #define  CONFIG_HLP_SL_SYNCSOURCEUE        "Sidelink UE acts as SYNC REF UE"
 +#define  CONFIG_HLP_REDCAP                 "Use RedCap CCCH LCID (35) in Msg3/MsgA\n"  // REDCAP-DIAG
  
  /***************************************************************************************************************************************/
  /* command line options definitions, CMDLINE_XXXX_DESC macros are used to initialize paramdef_t arrays which are then used as argument
-@@ -85,6 +86,7 @@ extern uint16_t ue_id_g;
-   {"actor-affinity",               CONFIG_HLP_ACTOR_AFFINITY,  0,               .strptr=&nrUE_params.actor_affinity,       .defstrval=NULL,   TYPE_STRING,   0}, \
-   {"extra-pdu-id",                 CONFIG_HLP_EXTRA_PDU_ID,   0,                .iptr=&nrUE_params.extra_pdu_id,             .defintval=-1,     TYPE_INT,      0}, \
-   {"disable-blind-search",         CONFIG_HLP_DISABLE_BLIND_SEARCH, PARAMFLAG_BOOL, .iptr=&nrUE_params.disable_blind_search, .defintval=0,    TYPE_INT,      0}, \
+@@ -94,6 +95,7 @@ extern uint16_t ue_id_g;
+   {"sync-ref",                     CONFIG_HLP_SL_SYNCSOURCEUE, 0,               .uptr=&(nrUE_params.sync_ref),               .defuintval=0,     TYPE_UINT32,   0}, \
+   {"ue-start-spacing",             CONFIG_HLP_UE_START_SPACING, 0,              .iptr=&nrUE_params.ue_start_spacing_ms,      .defintval=0,      TYPE_INT,      0}, \
+   {"pdsch-mimo-receiver",          CONFIG_HLP_PDSCH_MIMO_RX,   0,               .strptr=&nrUE_params.pdsch_mimo_receiver,    .defstrval="mmse", TYPE_STRING,   0}, \
 +  {"redcap",                       CONFIG_HLP_REDCAP,          PARAMFLAG_BOOL,  .iptr=&nrUE_params.redcap,                   .defintval=0,    TYPE_INT,      0}, /* REDCAP-DIAG */ \
  }
  // clang-format on
  
-@@ -129,6 +131,7 @@ typedef struct {
-   char *actor_affinity;
-   int extra_pdu_id;
-   int disable_blind_search;
+@@ -143,6 +145,7 @@ typedef struct {
+   int ue_fd_sync_timeout_ms;  // sync search timeout of the UE Low-PHY
+   uint32_t sync_ref;
+   int ue_start_spacing_ms;
 +  int redcap;  // REDCAP-DIAG
  } nrUE_params_t;
  extern uint64_t get_nrUE_optmask(void);
  extern uint64_t set_nrUE_optmask(uint64_t bitmask);
 --- a/openair2/LAYER2/NR_MAC_UE/mac_defs.h
 +++ b/openair2/LAYER2/NR_MAC_UE/mac_defs.h
-@@ -555,5 +555,6 @@ typedef struct NR_UE_MAC_INST_s {
+@@ -780,6 +780,7 @@ typedef struct NR_UE_MAC_INST_s {
    NR_UE_L2_STATE_t state;
    int servCellIndex;
    long physCellId;
 +  bool redcap;  // REDCAP-DIAG
    bool get_sib1;
    bool get_otherSI[MAX_SI_GROUPS];
+   NR_MIB_t *mib;
 --- a/openair2/LAYER2/NR_MAC_UE/nr_ra_procedures.c
 +++ b/openair2/LAYER2/NR_MAC_UE/nr_ra_procedures.c
-@@ -1043,7 +1043,8 @@ static uint8_t *fill_msg3_pdu_from_rlc(NR_UE_MAC_INST_t *mac, uint8_t *pdu, int
+@@ -964,7 +964,8 @@ static uint8_t *fill_msg3_pdu_from_rlc(NR_UE_MAC_INST_t *mac, uint8_t *pdu, int
  {
    RA_config_t *ra = &mac->ra;
    // regular Msg3/MsgA_PUSCH with PDU coming from higher layers

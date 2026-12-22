@@ -2,13 +2,13 @@
 # title: n6 (NT-06) T430 만료·회복 — UE PHY·MAC·RRC
 # bins: nr-uesoftmodem
 # env: OAI_TEST_UE_SIB19_DROP=시작:길이      UE RRC가 첫 SIB19부터 센 무선 s 구간 동안 받은 SIB19를 무시 → T430 만료
-# base: 1143f7500e5e5a9cd258148f8429230cc2759554 (2026.w37)
-# ported-from: ceccfc8ffa4340d5bdc08a9fc84d2e6ab3f9472c (2026.w35)
+# base: 62a0a27fb4172bf314f7e32a840c1b32b765bc43 (2026.w49)
+# ported-from: 1143f7500e5e5a9cd258148f8429230cc2759554 (2026.w37)
 # env: OAI_TEST_UE_ULSYNC_RECOVERY=resume|ra  T430 만료 뒤 SIB19 재획득 시 회복 방식 (없으면 OAI 원래 동작)
 # env: 진단 로그(항상): "one PDSCH per slot"(PHY), "expired without SI reception"(MAC), "UL SYNC obtained"(MAC)
 --- a/openair1/SCHED_NR_UE/fapi_nr_ue_l1.c
 +++ b/openair1/SCHED_NR_UE/fapi_nr_ue_l1.c
-@@ -170,6 +170,16 @@ static void nr_ue_scheduled_response_dl(NR_UE_MAC_INST_t *mac,
+@@ -182,6 +182,16 @@ static void nr_ue_scheduled_response_dl(NR_UE_MAC_INST_t *mac,
        case FAPI_NR_DL_CONFIG_TYPE_DLSCH:
        case FAPI_NR_DL_CONFIG_TYPE_P_DLSCH: {
          fapi_nr_dl_config_dlsch_pdu_rel15_t *dlsch_config_pdu = &pdu->dlsch_config_pdu.dlsch_config_rel15;
@@ -34,9 +34,9 @@
 +#include <stdlib.h> // NTN-DIAG
 +#include <string.h> // NTN-DIAG
  #include "mac_defs.h"
- #include "NR_MAC_UE/mac_proto.h"
  #include "NR_MAC-CellGroupConfig.h"
-@@ -2144,8 +2146,29 @@ void nr_rrc_mac_config_other_sib(module_id_t module_id, NR_SIB19_r17_t *sib19, i
+ #include "LAYER2/NR_MAC_UE/mac_proto.h"
+@@ -2308,8 +2310,29 @@ void nr_rrc_mac_config_other_sib(module_id_t module_id, NR_SIB19_r17_t *sib19, i
      mac->if_module->phy_config_request(&mac->phy_config);
      mac->phy_config.config_req.ntn_config.params_changed = false;
    }
@@ -70,7 +70,7 @@
  }
 --- a/openair2/LAYER2/NR_MAC_UE/mac_defs.h
 +++ b/openair2/LAYER2/NR_MAC_UE/mac_defs.h
-@@ -552,6 +552,7 @@ typedef struct NR_UE_MAC_INST_s {
+@@ -782,6 +782,7 @@ typedef struct NR_UE_MAC_INST_s {
    long physCellId;
    bool get_sib1;
    bool get_otherSI[MAX_SI_GROUPS];
@@ -102,7 +102,7 @@
  }
 --- a/openair2/RRC/NR_UE/rrc_UE.c
 +++ b/openair2/RRC/NR_UE/rrc_UE.c
-@@ -283,6 +283,26 @@ static void nr_rrc_process_ntnconfig(NR_UE_RRC_INST_t *rrc, NR_UE_RRC_SI_INFO *S
+@@ -287,6 +287,26 @@ static void nr_rrc_process_ntnconfig(NR_UE_RRC_INST_t *rrc, NR_UE_RRC_SI_INFO *S
      nr_timer_start(&SI_info->SInfo_r17.sib19_timer);
  }
  
@@ -129,7 +129,7 @@
  static void nr_decode_SI(NR_UE_RRC_SI_INFO *SI_info, NR_SystemInformation_t *si, NR_UE_RRC_INST_t *rrc, int hfn, int frame)
  {
    if (si->criticalExtensions.present != NR_SystemInformation__criticalExtensions_PR_systemInformation) {
-@@ -349,6 +369,10 @@ static void nr_decode_SI(NR_UE_RRC_SI_INFO *SI_info, NR_SystemInformation_t *si,
+@@ -353,6 +373,10 @@ static void nr_decode_SI(NR_UE_RRC_SI_INFO *SI_info, NR_SystemInformation_t *si,
          nr_timer_start(&SI_info->sib14_timer);
          break;
        case NR_SystemInformation_IEs__sib_TypeAndInfo__Member_PR_sib19_v1700:

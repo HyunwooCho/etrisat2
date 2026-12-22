@@ -2,13 +2,13 @@
 # title: n3d (NT-17) HARQ 피드백 부분 비활성 — gNB RRC 비트맵 (UE·gNB MAC은 비트맵을 번호별로 이미 따름)
 # bins: nr-softmodem
 # env: OAI_TEST_HARQ_FB_MASK=XXXXXXXX   disable_harq = 1일 때 downlinkHARQ-FeedbackDisabled-r17 비트맵을 FFFFFFFF 대신 이 값으로 (32비트 hex, 왼쪽 비트 = HARQ 0번, 1 = 피드백 끔)
-# base: 1143f7500e5e5a9cd258148f8429230cc2759554 (2026.w37)
-# ported-from: ceccfc8ffa4340d5bdc08a9fc84d2e6ab3f9472c (2026.w35)
+# base: 62a0a27fb4172bf314f7e32a840c1b32b765bc43 (2026.w49)
+# ported-from: 1143f7500e5e5a9cd258148f8429230cc2759554 (2026.w37)
 # env:                                  gNB DL 스케줄러(get_FeedbackDisabled)와 UE가 번호별로 따르므로 RRC 비트맵만 바꿈. 상향(disable_harq의 UL HARQ 생략)은 그대로
 # env: (덩어리 두 개: 초기 셀그룹 구성과 갱신 구성의 같은 블록. 뒤 문맥 줄로 둘을 구분)
 --- a/openair2/LAYER2/NR_MAC_gNB/nr_radio_config.c
 +++ b/openair2/LAYER2/NR_MAC_gNB/nr_radio_config.c
-@@ -3960,6 +3960,16 @@ void update_cellGroupConfig(NR_CellGroupConfig_t *cellGroupConfig,
+@@ -4047,6 +4047,16 @@ void update_cellGroupConfig(NR_CellGroupConfig_t *cellGroupConfig,
      pdsch_servingcellconfig->ext3->downlinkHARQ_FeedbackDisabled_r17->choice.setup.buf[1] = 0xFF;
      pdsch_servingcellconfig->ext3->downlinkHARQ_FeedbackDisabled_r17->choice.setup.buf[2] = 0xFF;
      pdsch_servingcellconfig->ext3->downlinkHARQ_FeedbackDisabled_r17->choice.setup.buf[3] = 0xFF;
@@ -25,7 +25,7 @@
    }
  
    NR_CSI_MeasConfig_t *csi_MeasConfig = spCellConfigDedicated->csi_MeasConfig->choice.setup;
-@@ -4212,6 +4222,16 @@ NR_CellGroupConfig_t *get_default_secondaryCellGroup(const NR_ServingCellConfigC
+@@ -4308,6 +4318,16 @@ NR_CellGroupConfig_t *get_default_secondaryCellGroup(const NR_ServingCellConfigC
      pdsch_servingcellconfig->ext3->downlinkHARQ_FeedbackDisabled_r17->choice.setup.buf[1] = 0xFF;
      pdsch_servingcellconfig->ext3->downlinkHARQ_FeedbackDisabled_r17->choice.setup.buf[2] = 0xFF;
      pdsch_servingcellconfig->ext3->downlinkHARQ_FeedbackDisabled_r17->choice.setup.buf[3] = 0xFF;
