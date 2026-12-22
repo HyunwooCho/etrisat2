@@ -1210,7 +1210,9 @@ function diagram(v, net, only, sibs) {   // net: 실행 중일 때 서버가 준
   const mine = only || !!G;
   // 꺼진 것: 이번 회차 로그 끝으로 정상 종료(스크립트가 SIGINT로 끔)와 비정상 종료(assertion·segfault 등)를 가름.
   //   구성도가 여럿이면 로그 이름에 이 구성도 id(p2a 등)가 든 것만
-  const exitOf = (kind, conf) => { const E = (net && net.exits || []).filter(x => x.kind === kind && (!conf || x.conf === conf) && (only || !v.id || String(x.log || "").includes(v.id))); return E.length ? E[E.length - 1] : null; };
+  // UE conf가 같고 capability만 다른 변형(p3a·b·d, p5a·b, RN r3 A·B)은 capability 파일 이름으로 가림. 어느 한쪽이 모르면(예전 서버·로그) conf만으로
+  const capOK = (x, u) => !u || !x.uecap || !u.uecap || x.uecap === base(u.uecap);
+  const exitOf = (kind, conf, u) => { const E = (net && net.exits || []).filter(x => x.kind === kind && (!conf || x.conf === conf) && capOK(x, u) && (only || !v.id || String(x.log || "").includes(v.id))); return E.length ? E[E.length - 1] : null; };
   const dot = (x, y, on, what, ex) => { const bad = !on && ex && ex.abnormal;
     const c = on ? "var(--pass)" : bad ? "var(--fail)" : "var(--ink3)", st = on ? "실행 중" : bad ? `비정상 종료: ${ex.reason}` : ex ? "정상 종료" : "꺼짐 (아직 안 뜸)";
     return `<circle cx="${x}" cy="${y}" r="5.5" fill="${c}" opacity="${on || bad ? 1 : .55}"><title>${esc(what)} ${esc(st)}${ex ? " (" + esc(ex.log) + ")" : ""}</title></circle>`; };
@@ -1249,8 +1251,8 @@ function diagram(v, net, only, sibs) {   // net: 실행 중일 때 서버가 준
       + T(uX + 12, y + 18, `${u.label} · ${u.role}`, "h") + T(uX + 12, y + 35, `${u.conf} + ${u.uecap}`, "mm")
       + T(uX + 12, y + 51, u.note || "", "s") + T(uX + 12, y + 65, "옵션 " + ((o => o.length > 44 ? o.slice(0, 43) + "…" : o)(u.opts || "없음")), "s") + `<title>${esc(u.opts || "")}</title>`;
     if (live) {   // 이 UE 상자의 conf로 돌고 있는 nr-uesoftmodem을 찾음 → 상태 점 + 주소 줄
-      const L = mine ? (net.ue || []).find(x => x.conf && x.conf === base(u.conf)) : null;
-      const ex = L ? null : exitOf("ue", base(u.conf));
+      const L = mine ? (net.ue || []).find(x => x.conf && x.conf === base(u.conf) && capOK(x, u)) : null;
+      const ex = L ? null : exitOf("ue", base(u.conf), u);
       const cut = t => t.length > 40 ? t.slice(0, 39) + "…" : t;
       if (L) {   // 연결됨: netns 주소·rfsim 서버·TUN(UE IP)·iperf 포트를 초록 칩으로
         const c1 = [...(L.ns ? [`${L.ns}${L.ns_ip ? " " + L.ns_ip : ""}`] : []), `→ ${L.rfsim}`], c2 = [L.tun ? `TUN ${L.tun}` : { t: "TUN 아직 없음", off: true }, ...(L.iperf ? [`iperf :${L.iperf.split(":").pop()}`] : [])];

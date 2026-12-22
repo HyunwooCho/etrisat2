@@ -613,13 +613,15 @@ def proc_exits(d, phase):
                 nx = tail[a.end():].split('\n', 2)[1:2]   # OAI assertion은 다음 줄에 'In 함수() 파일:줄'
                 reason = re.sub(r'^\d+\.\d+\s+', '', ln) + (' ' + nx[0].strip() if nx and nx[0].strip().startswith('In ') else '')
                 reason = reason[:200]
-            out.append(dict(kind=kind, conf=os.path.basename(m.group(1)) if m else '', log=os.path.basename(f), abnormal=bool(a), reason=reason))
+            mu = re.search(r'--uecap_file"?\s+"?([^"\s]+)', head)   # 같은 UE conf를 capability로만 가르는 변형 (p3a·b·d 등)
+            out.append(dict(kind=kind, conf=os.path.basename(m.group(1)) if m else '', uecap=os.path.basename(mu.group(1)) if mu else '',
+                            log=os.path.basename(f), abnormal=bool(a), reason=reason))
     return out
 
 
 def live_net():
     """돌고 있는 gNB·UE의 실행 상태와 IP·포트 (구성도 표시용). root 서버에서만 netns 안의 주소를 읽음
-    gnb: [{pid, conf, rfsim_port, t_port, ng, ngu, amf}], ue: [{pid, conf, ns, ns_ip, rfsim, tun, t_port, iperf}]"""
+    gnb: [{pid, conf, rfsim_port, t_port, ng, ngu, amf}], ue: [{pid, conf, uecap, ns, ns_ip, rfsim, tun, t_port, iperf}]"""
     try:
         ps = subprocess.run(['pgrep', '-af', STALE_RE + '|iperf3'], capture_output=True, text=True, timeout=5).stdout.splitlines()
     except Exception:
@@ -658,6 +660,7 @@ def live_net():
             G.append(d)
         else:
             ino = _ns_inode(pid); d['ns_ino'] = ino; d['ns'] = ns_names.get(ino, '')
+            d['uecap'] = os.path.basename(_arg(cmd, '--uecap_file') or '')
             d['rfsim'] = (_arg(cmd, '--rfsimulator.serveraddr') or '127.0.0.1') + ':' + (_arg(cmd, '--rfsimulator.serverport') or '4043')
             try:   # 그 UE의 namespace 안 주소: veth(10.x)·TUN(oaitun_ue*)
                 out = subprocess.run(['nsenter', '-t', pid, '-n', 'ip', '-4', '-o', 'addr'], capture_output=True, text=True, timeout=3).stdout
