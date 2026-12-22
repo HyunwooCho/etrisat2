@@ -251,7 +251,7 @@ ue_iperf() {  # ue_iperf <a|b> <out.json> <시간> <iperf3 옵션...>
     grep -q '"error"' "$out" || { sleep 2; return 0; }
     cp -f "$out" "${out%.json}.try$i.json"   # 다시 시도하면 덮어쓰므로 시도마다 보관 (끊기기 전 1 s 처리량이 여기 남음)
     log "  UE $r iperf 재시도 $i ($(grep -o '"error":[^,}]*' "$out" | head -1)) — ${out##*/} → ${out%.json}.try$i.json 보관"
-    grep -q "UL failure timer expiry" "$GNB_LOG" 2>/dev/null && log "  [경고] gNB가 UL failure로 UE를 해제함: $(grep -m1 "UL failure timer expiry" "$GNB_LOG" | cut -c1-90)"
+    grep -q -E "(UL|link) failure timer expiry" "$GNB_LOG" 2>/dev/null && log "  [경고] gNB가 UL failure로 UE를 해제함: $(grep -m1 -E "(UL|link) failure timer expiry" "$GNB_LOG" | cut -c1-90)"   # w49: UL → link failure
     sleep 3
   done
   return 1
@@ -1289,7 +1289,7 @@ t4 = THR.get("r4_tcp_dl"); u4 = next((t for t, u in ue.items() if u["phase"] == 
 if t4 is not None and not t4.get("series"):   # 마지막 시도가 접속 실패면, 앞 시도(끊기기 전까지의 1 s 처리량)를 씀
     t4 = next((dict(THR[k], tried=k) for k in sorted(THR) if k.startswith("r4_tcp_dl.try") and THR[k].get("series")), t4)
 g4 = rd("gnb_r4.log") or ""
-ulf = [l for l in g4.splitlines() if "UL failure timer expiry" in l]
+ulf = [l for l in g4.splitlines() if "UL failure timer expiry" in l or "link failure timer expiry" in l]   # w49: UL → link failure
 if "r4" not in phases: notrun("RN-07", "r4 회차를 돌리지 않음")
 elif not t4: put("RN-07", "Fail" if u4 and ue[u4]["attach_ok"] != "1" else "확인 필요", "", ["△ TCP 결과 없음 (접속·iperf3 확인)"])
 else:

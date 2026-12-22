@@ -3252,12 +3252,14 @@ def nt03_rows(x, eph):
                   brief="positionVelocity 형식 지원" if pv else "positionVelocity 형식 미사용 (참고)")]
     hc, sc_ = _s("conf 키"); hg, sg = _s("SIB19 생성"); hu, su = _s("(UE)")
     loc = lambda smp: smp[0].split("  ")[0].rsplit("/", 1)[-1] if smp else ""   # 파일명:줄
-    g_fixed = any("not yet the OrbitalParams" in t or "ASN_STRUCT_FREE(asn_DEF_NR_Orbital_r17" in t for t in sg)
+    g_fixed = any("not yet the OrbitalParams" in t or "ASN_STRUCT_FREE(asn_DEF_NR_Orbital_r17" in t for t in sg)   # ~w37: orbital이면 해제하고 positionVelocity로 고정
+    g_orb = not g_fixed and any("PR_orbital_r17" in t and ("present =" in t or "!=" in t) or "choice.orbital_r17 =" in t for t in sg)   # w49~: gNB가 orbital-r17을 만들어 넣음
     cnt = lambda h: "?" if h is None else f"{h}건"
     sub_ = [(f"SIB19 송출: orbital {'있음' if orb else '0건'}", "", "orbital로 설정하면 orbital-r17로 송출"),
             (f"gNB conf 키: {cnt(hc)}" + (f" ({loc(sc_)})" if hc else " (GNB_APP에 position·velocity 키만)" if hc == 0 else ""),
              "", "궤도 6요소(장반경·이심률·경사각 등) conf 키"),
             (f"gNB SIB19 생성: " + ("orbital이면 해제하고 positionVelocity로 고정" + (f" ({loc(sg)})" if sg else "") if g_fixed
+                                   else ("orbital-r17 생성 코드 있음 " + cnt(hg) + (f" ({loc(sg)})" if sg else "")) if g_orb
                                    else cnt(hg) + (f" ({loc(sg)})" if sg else "")),
              "", "orbital-r17 인코딩, rfsim 위성 모델 갱신 때도 형식 유지"),
             (f"UE 처리: {cnt(hu)}" + (f" ({loc(su)})" if hu else " (positionVelocity 분기만)" if hu == 0 else ""),

@@ -60,16 +60,23 @@ def sh_str(q):
     return s
 
 
+LINE_TXT, LINE_CUR = {}, ['']     # '파일:줄' → 그 줄 (같은 줄의 다른 문구가 대신 받는지 볼 때)
+BRANCHY = re.compile(r'\belse\b|\bnot in\b.*\band\b.*\bnot in\b|\bor\b')   # A if … else B · "A" not in t and "B" not in t · "A" in l or "B" in l
+
+
 def extract():
     """→ [dict(where=[파일:줄,…], kind, pat, flavor, icase)] (같은 문구는 하나로)"""
     items = collections.OrderedDict()
-    def add(f, n, kind, pat, flavor, icase=False):
+    def add(f, n, kind, pat, flavor, icase=False, alt=False):
         if pat is None or not pat.strip():
             return
         k = (pat, flavor, icase)
         if k not in items:
-            items[k] = dict(where=[], kind=kind, pat=pat, flavor=flavor, icase=icase)
+            items[k] = dict(where=[], kind=kind, pat=pat, flavor=flavor, icase=icase, alt_where=set())
         items[k]['where'].append(f'{f}:{n}')
+        LINE_TXT.setdefault(f'{f}:{n}', LINE_CUR[0])
+        if alt:      # A if "…" in t_ else B 의 B: 예전 문구가 없을 때 대신 받는 새 문구
+            items[k]['alt_where'].add(f'{f}:{n}')
     for f in SCRIPTS:
         p = os.path.join(ROOT, f)
         if not os.path.isfile(p):
@@ -77,6 +84,7 @@ def extract():
         for n, l in enumerate(open(p, encoding='utf-8', errors='replace'), 1):
             if l.lstrip().startswith('#'):
                 continue
+            LINE_CUR[0] = l
             for m in RE_PY.finditer(l):
                 v = py_str(m.group('pre'), m.group('q'))
                 if v is not None:
@@ -86,7 +94,7 @@ def extract():
                 for m in RE_ELSE.finditer(l):
                     v = py_str(m.group('pre'), m.group('q'))
                     if v is not None:
-                        add(f, n, 're', v, 'py')
+                        add(f, n, 're', v, 'py', alt=True)
             for R_ in (RE_IN, RE_CNT):
                 for m in R_.finditer(l):
                     v = py_str(m.group('pre'), m.group('q'))
@@ -265,12 +273,78 @@ def hook_added_lines():
     return '\n'.join(out)
 
 
+# ---------------------------------------------------------------- 3b. printf 형식으로 조립되는 문구
+FMT_SPEC = re.compile(r'%[-+ #0]*(?:\d+|\*)?(?:\.(?:\d+|\*))?(?:hh|h|ll|l|L|z|j|t)?[diouxXeEfgGcsp]')
+C_STR = re.compile(r'"((?:[^"\\]|\\.)*)"')
+
+
+def fmt_finder(grep_lines):
+    """grep_lines(조각들) → 새 소스에서 그 조각을 담은 줄들. 반환 함수: 문구 → 그 문구를 만들어 내는 형식 문자열 (없으면 None)
+    문구에서 낱말 하나를 뺀 나머지로 새 소스를 찾고, 그 줄의 형식 문자열의 %s·%d 자리에 문구의 낱말을 넣어 문구가 나오는지 봄"""
+    cache = {}
+    def find(f):
+        if f in cache:
+            return cache[f]
+        w = f.split()
+        subs = {' '.join(w[:i] + w[i + 1:]) for i in range(len(w))} | {' '.join(w[i:j]) for i in range(len(w)) for j in range(i + 2, len(w) + 1)}
+        subs = sorted(x for x in subs if len(x) >= MINLEN and x != f)
+        res = None
+        for line in grep_lines(subs) if subs else []:
+            m0 = C_STR.search(line)                       # 형식 문자열 = 첫 문자열 + 바로 이어 붙은 문자열들 (뒤 인자의 문자열은 뺌)
+            if not m0:
+                continue
+            fmt, end = m0.group(1), m0.end()
+            while (m1 := re.match(r'\s*"((?:[^"\\]|\\.)*)"', line[end:])):
+                fmt += m1.group(1); end += m1.end()
+            if '%' not in fmt:
+                continue
+            fmt = fmt.replace('\\n', ' ').replace('%%', '%')
+            slots = list(FMT_SPEC.finditer(fmt))
+            # 자리에 넣는 것은 문구의 일부(낱말 몇 개)만: 문구 전체를 넣으면 형식 문자열이 무엇이든 맞아 버림. 나머지는 형식의 고정 글자에서 나와야 함
+            cands = {' '.join(w[i:j]) for i in range(len(w)) for j in range(i + 1, len(w) + 1) if j - i < len(w)} | {'0'}
+            for k in range(len(slots)):           # 한 자리에 문구의 낱말을 넣고 나머지 자리는 X
+                for c in cands:
+                    parts, last = [], 0
+                    for n_, m in enumerate(slots):
+                        parts += [fmt[last:m.start()], c if n_ == k else 'X']; last = m.end()
+                    if f in ''.join(parts) + fmt[last:]:
+                        res = fmt.strip(); break
+                if res:
+                    break
+            if res:
+                break
+        cache[f] = res
+        return res
+    return find
+
+
+def grep_lines_git(repo, rev):
+    def g(subs):
+        r = subprocess.run(['git', '-c', 'safe.directory=*', '-C', repo, 'grep', '-h', '-F', '-a'] + sum((['-e', x] for x in subs), [])
+                           + [rev, '--'] + [f'*{e}' for e in SRC_EXT], capture_output=True, text=True, errors='replace')
+        return r.stdout.splitlines()[:400]
+    return g
+
+
+def grep_lines_dir(d):
+    def g(subs):
+        r = subprocess.run(['grep', '-rhF', '-a'] + sum((['-e', x] for x in subs), []) + [f'--include=*{e}' for e in SRC_EXT]
+                           + [f'--exclude-dir={x}' for x in SKIP_DIRS] + [d], capture_output=True, text=True, errors='replace')
+        return r.stdout.splitlines()[:400]
+    return g
+
+
 # ---------------------------------------------------------------- 4. 대조
-def table(items, base_cnt, new_cnt, hook_txt, show_all, unit):
-    bad, ok, quiet, hooked, alt = [], 0, [], [], []
+def table(items, base_cnt, new_cnt, hook_txt, show_all, unit, fmt_find=None):
+    bad, ok, quiet, hooked, alt, fmtd = [], 0, [], [], [], []
     # 새것에만 있는 문구가 쓰인 줄: 그 줄은 예전·새 문구를 골라 받도록 이미 고친 곳 (예: "A" in t_ 이면 A, 아니면 B)
     new_lines = {w for it in items if it['frags'] and any(new_cnt.get(f) for f in it['frags'])
                  and not any(base_cnt.get(f) for f in it['frags']) for w in it['where']}
+    # else 갈래의 새 문구가 새것에 있으면 그 줄도 '대신 받음' (새 문구가 기준에도 이미 있던 경우: w37·w49 둘 다 있는 TA 명령 로그)
+    new_lines |= {w for it in items if it['frags'] and any(new_cnt.get(f) for f in it['frags']) for w in it.get('alt_where', ())}
+    # 갈래가 있는 줄(else·or·'not in … and … not in')에서 같은 줄의 다른 문구가 새것에 있으면 그 줄은 대신 받음
+    live = {w for it in items if it['frags'] and any(new_cnt.get(f) for f in it['frags']) for w in it['where']}
+    new_lines |= {w for w in live if BRANCHY.search(LINE_TXT.get(w, ''))}
     for it in items:
         fr = it['frags']
         if not fr:
@@ -279,7 +353,12 @@ def table(items, base_cnt, new_cnt, hook_txt, show_all, unit):
         inn = [f for f in fr if new_cnt.get(f)]
         hk = [f for f in fr if hook_txt and (f.lower() in hook_txt.lower() if it['icase'] else f in hook_txt)]
         if inb and not inn:
-            (alt if set(it['where']) <= new_lines else bad).append((it, inb, hk))
+            if set(it['where']) <= new_lines:
+                alt.append((it, inb, hk))
+            elif fmt_find and all(fmt_find(f) for f in inb):   # 글자 그대로는 없지만 printf 형식(%s 등)으로 조립되어 나옴
+                fmtd.append((it, inb, [fmt_find(f) for f in inb]))
+            else:
+                bad.append((it, inb, hk))
         elif inb:
             ok += 1
         elif hk:
@@ -295,6 +374,7 @@ def table(items, base_cnt, new_cnt, hook_txt, show_all, unit):
     for it, inb, hk in bad:
         g = groups.setdefault(tuple(inb), dict(where=[], pats=[], hook=False))
         g['where'] += it['where']; g['pats'].append(it['pat']); g['hook'] |= bool(hk)
+    ok += len(fmtd)
     print(f'== 기준에서 찾은 문구 {ok + len(bad)}개 중 새것에서 사라진 것 {len(bad)}개' + (f' ⚠ (조각 {len(groups)}종)' if bad else ' (모두 그대로)'))
     for fr, g in groups.items():
         print(f'\n⚠ 사라짐: {" | ".join(repr(f) for f in fr)}' + (f'  (기준 {sum(base_cnt[f] for f in fr)}{unit})' if unit else ''))
@@ -302,6 +382,10 @@ def table(items, base_cnt, new_cnt, hook_txt, show_all, unit):
         print(f'   정규식 예: {g["pats"][0][:140]!r}' + (f' 외 {len(g["pats"]) - 1}개' if len(g['pats']) > 1 else ''))
         if g['hook']:
             print('   (훅 patch가 더하는 문구: 새 태그에서 훅이 들어갔는지·포팅됐는지 먼저 확인)')
+    if fmtd:
+        print(f'\n-- 소스 글자로는 사라졌지만 printf 형식으로 조립되어 로그에는 그대로 나오는 문구 {len(fmtd)}개 (고칠 필요 없음)')
+        for it, inb, ex in fmtd:
+            print(f'   {" | ".join(repr(f) for f in inb):44}  {loc(it["where"])}\n      ← {ex[0][:110]}')
     if alt:
         print(f'\n-- 예전 문구 {len(alt)}개: 사라졌지만 같은 줄에서 새 문구로 대신 받음 (이미 고친 곳)')
         for it, inb, hk in alt:
@@ -351,7 +435,7 @@ def main(a):
             print('   같은 커밋: 대조할 것 없음'); return 0
         bc, nc = grep_counts(fc_, [], git=(repo, rb)), grep_counts(fc_, [], git=(repo, rn))
         bc.update(grep_counts(fi_, [], icase=True, git=(repo, rb))); nc.update(grep_counts(fi_, [], icase=True, git=(repo, rn)))
-        return table(usable, bc, nc, hook_added_lines(), show_all, '')
+        return table(usable, bc, nc, hook_added_lines(), show_all, '', fmt_finder(grep_lines_git(repo, rn)))
     base, new = a[1], a[2]
     for d in (base, new):
         if not os.path.isdir(d):
@@ -362,7 +446,7 @@ def main(a):
         print(f'== 소스 대조: 기준 {base}  →  새것 {new}')
         bc, nc = grep_counts(fc, [base], src=True), grep_counts(fc, [new], src=True)
         bc.update(grep_counts(fi, [base], icase=True, src=True)); nc.update(grep_counts(fi, [new], icase=True, src=True))
-        return table(usable, bc, nc, hook_added_lines(), show_all, '')
+        return table(usable, bc, nc, hook_added_lines(), show_all, '', fmt_finder(grep_lines_dir(new)))
     logs = lambda d: sorted(os.path.join(d, x) for x in os.listdir(d) if x.endswith('.log') and not x.endswith(('.raw.log', '_stats.log')))
     lb, ln = logs(base), logs(new)
     print(f'== 로그 대조: 기준 {base} ({len(lb)}개)  →  새것 {new} ({len(ln)}개)')
