@@ -5,6 +5,7 @@
 # base: 1143f7500e5e5a9cd258148f8429230cc2759554 (2026.w37)
 # ported-from: ceccfc8ffa4340d5bdc08a9fc84d2e6ab3f9472c (2026.w35)
 # bins: nr-softmodem
+# upstream: 2026.w42 (5d971b4b88 NR RRC: use serving cell band for UE capability enquiry — 같은 4개 파일, 셀 밴드를 TDD·FDD 모두 pcell에서 가져옴)
 # env: OAI 2026.w35에서 직접 수정한 것을 fix_tool.py extract로 옮김. 다른 버전에는 port로 맞춤
 --- a/openair2/RRC/NR/MESSAGES/asn1_msg.c
 +++ b/openair2/RRC/NR/MESSAGES/asn1_msg.c
