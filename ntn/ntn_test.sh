@@ -7454,7 +7454,7 @@ cmd_info() {  # info --json — 웹 화면(test_web.py)이 쓰는 설정·파일
   local v args=() k
   for v in SCRIPT_DIR SITE_ENV OAI_DIR BUILD_DIR CONF_DIR OUT_ROOT TRACER_DIR HOOK_TOOL GNB_CONF UE_CONF UECAP BL_GNB_CONF BL_UE_CONF UE_NTN_OPTS \
            N1_PRE N1_HOLD N1_POST N2_CYCLES N2_DEBUG_CYCLES N3_TIME N3B_MACRLC N3C_GNB N3D_TIME N4_KOFFSETS N4_WALL N4E_POS_ERR_M \
-           FEEDER_DELAYS FEEDER_OUTAGES N6_MODES N6_UE_DROP KOFFSET_SWEEP N8_DROP N8F N9_CHANGE_AFTER N9_HOLD PHASES_DEFAULT; do
+           FEEDER_DELAYS FEEDER_OUTAGES N6_MODES N6_UE_DROP KOFFSET_SWEEP N8_DROP N8F LOAD_VALIDITY N9_CHANGE_AFTER N9_HOLD PHASES_DEFAULT; do
     args+=("$v=${!v-}")
   done
   for k in "H_UE_SIB19_DROP OAI_TEST_UE_SIB19_DROP nr-uesoftmodem" "H_SIB19_CUT OAI_TEST_SIB19_CUT_AFTER nr-softmodem" \
@@ -7478,6 +7478,9 @@ ue = lambda **k: dict(UE, **k)
 one = lambda pid, title, mode, gn, ues, steps, **k: dict(id=pid, title=title, mode=mode, gnb=gn, ues=ues, steps=steps, **k)
 G = lambda note, conf=None, copy=False: dict(conf=conf or gnb, note=note, copy=copy)
 n6_ok = h('H_UE_SIB19_DROP') or h('H_SIB19_CUT')
+# n3a·n8r은 기본 conf가 아니라 validity만 바꾼 사본(make_variants의 LOAD_BASE)으로 뜸 → 구성도 conf도 그 이름이어야 웹이 돌고 있는 gNB를 알아봄
+LV = g('LOAD_VALIDITY')
+GL = lambda: G(f"기본 conf에서 ntn-UlSyncValidityDuration만 {LV} s (사본)", f"gnb_ntn_val{int(LV):03d}.conf", True) if LV.isdigit() else G('기본 conf')
 P = [
     dict(id='n1', title='SIB19 방송과 생애주기', tcs=['NT-00', 'NT-01', 'NT-02', 'NT-03', 'NT-04', 'NT-05', 'NT-08', 'NT-09'], variants=[one(
         'n1', 'UE 연결 전·중·후 SIB19', 'single', G('gNB MAC pcap으로 송출 SIB19 전수 기록'), [UE],
@@ -7491,7 +7494,7 @@ P = [
          looks=['RA 단계별 슬롯과 RAR 창·경합 해소 여유', 'HARQ-ACK·PUSCH 슬롯 = k + Koffset', 'RAR grant의 Msg3 슬롯 (NT-25)',
                 'RRC·등록·PDU 세션 완결과 시간 (NT-26~29), BL 대조']),
     dict(id='n3', title='HARQ·L2 부하', tcs=['NT-14', 'NT-15', 'NT-16', 'NT-17', 'NT-18', 'NT-19', 'NT-20', 'NT-21', 'NT-22'], variants=[
-        one('n3a', '기본 (HARQ 16)', 'load', G('기본 conf'), [UE], ['UE 1회 접속', f"UDP DL·UL 포화 → TCP DL·UL ({g('N3_TIME', '20')} s씩)", '해제']),
+        one('n3a', '기본 (HARQ 16)', 'load', GL(), [UE], ['UE 1회 접속', f"UDP DL·UL 포화 → TCP DL·UL ({g('N3_TIME', '20')} s씩)", '해제']),
         one('n3b', 'HARQ 32', 'load', G('gNBs 블록에 num_dlharq·num_ulharq 32 (사본)', 'gnb_ntn_harq32.conf', True), [UE], ['n3a와 같은 부하'],
             skip='' if g('N3B_MACRLC') else 'N3B_MACRLC 비어 있음'),
         one('n3c', 'HARQ 피드백 끔', 'load', G('disable_harq = 1 (사본)', 'gnb_ntn_noharq.conf', True), [UE], ['n3a와 같은 부하'],
@@ -7522,7 +7525,7 @@ P = [
         ['값마다 UE 1회 접속 → ping → UDP UL·DL', '해제'])],
          looks=['HARQ-ACK·PUSCH·Msg3 슬롯 차 = k + Koffset (전 grant 전수)', '접속 경계 (앙각 0°, RTT 18.89 ms)', '설계값 14의 SI PDCCH 문제 회피']),
     dict(id='n8', title='PDCP 순서 맞춤', tcs=['NT-21', 'NT-18'], hook='pdcp', variants=[
-        one('n8r', 'RLC PDU 버림', 'load', G('기본 conf'), [ue(opts=(g('UE_NTN_OPTS') or '') + f" + OAI_TEST_RLC_RX_DROP={g('N8_DROP', '50:1000')}")],
+        one('n8r', 'RLC PDU 버림', 'load', GL(), [ue(opts=(g('UE_NTN_OPTS') or '') + f" + OAI_TEST_RLC_RX_DROP={g('N8_DROP', '50:1000')}")],
             ['UDP DL로 부하, UE RLC가 DL PDU를 일정 간격으로 버림']),
         one('n8f', '피드백 끈 사본 + 같은 버림', 'load', G('disable_harq = 1 (사본)', 'gnb_ntn_noharq.conf', True), [UE], ['HARQ 재전송 없이 RLC AM만으로 복구'],
             skip='' if g('N8F', '1') == '1' and g('N3C_GNB') else 'N8F=0 또는 피드백 끈 사본 없음')],
