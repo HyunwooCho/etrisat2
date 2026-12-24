@@ -6808,6 +6808,10 @@ if c3c and c3c.get("attach_ok") == "1":
             (ev[-1].append(b), gaps.append(b - a)) if b - a <= gap else ev.append([b])
         return dict(n=len(ts), ev=len(ev), longest=max(map(len, ev)), gaps=gaps,
                     first=ts[0] - float(t0.group(1)) if t0 else None, held=float(tl[-1]) - ts[-1] if tl else None)
+    INTERMIT17 = ("\n(NOTE) 간헐적: 같은 빌드·같은 설정에서도 끊김 횟수와 연쇄 길이가 실행마다 크게 달라짐 (재수립 직후 다시 끊기면 수십 회가 됨)"
+                  " → 비교는 '끊김이 있었나'와 사건 수로, 한 번의 횟수로 판단하지 말 것")
+    INTERMIT18 = ("\n(NOTE) 간헐적: 같은 빌드·같은 설정에서도 끊기기도 하고 유지되기도 함 → 한 번의 결과로 판단하지 말 것"
+                  " (끊김 여부는 NT-17 상향 결함이 SRB1 손실로 이어지느냐의 타이밍에 달림)")
     def chain_txt(c):
         """'끊김 사건 1회 (연쇄 30회, 0.5~1.1 s 간격) · 첫 끊김 UE 기동 27.0 s 뒤 · 마지막 끊김 뒤 37 s 유지'"""
         if not c["n"]:
@@ -6874,7 +6878,7 @@ if c3c and c3c.get("attach_ok") == "1":
                  + "PUSCH가 복호에 실패했고, gNB가 실패를 무시해 재전송도 없이 상향 데이터가 사라짐" + (f"(UL 전달률 {pc(dlv3)})" if dlv3 is not None else "")
                  + ". 그 안의 RRC 제어 메시지(SRB1)를 RLC가 최대 재전송까지 다시 보내도 끝내 전달하지 못함") if (mcs_hi or loss_bad) and (rlcmax or reest) else "")
              + ("\n(NOTE) 연결은 유지되나 상향 전달이 n3a보다 크게 낮음 (위 '상향 데이터 전달'): RLF까지 가지 않았을 뿐 상향 결함은 그대로" if loss_bad and not (rlcmax or reest) else "")
-             + ("\n(NOTE) 끊김 횟수는 실행마다 크게 다름: 재수립 직후 다시 끊기는 연쇄가 생기면 수십 회가 됨 (w35 30회 = 사건 1회). 비교는 '사건 수'와 '첫 끊김까지 시간'으로" if ch3["n"] else "")
+             + (INTERMIT17 if ch3["n"] else "")
              + ("\n(NOTE) 재수립하면 UE는 피드백 끄기 설정을 버리고 HARQ 피드백을 다시 켬(38.331 5.3.7.2): 재수립 뒤 구간은 피드백이 켜진 채로 동작한 결과" if reest else ""),
              ph="n3", brief=(f"부하 중 연결 끊김 (사건 {ch3['ev'] or 1}회, RLF {max(rlcmax, reest)}회)" if (rlcmax or reest) else ("UE 중단" if ue_ab else "부하 중 연결 유지"))),
         crow("–", "참고: gNB 상향 HARQ 재전송 통계", f"{ul_rtx if ul_rtx is not None else '?'}건 (ulsch_rounds {'/'.join(map(str, ul3)) if ul3 else '?'})", "–",
@@ -6954,12 +6958,12 @@ if c3c and c3c.get("attach_ok") == "1":
                        + (f"\n{chain_txt(ch8)}" if ch8["n"] else "")
                        + "\n→ UE 송신(상향) RLC가 최대 재전송에 도달: 하향 위임이 아니라 상향 HARQ 결함(NT-17)으로 끊김",
                        "gnb_ntn_noharq.conf (상향 HARQ도 꺼짐)", "피드백을 끈 구성에서도 RLF 없이 연결 유지"
-                       "\n(NOTE) disable_harq가 상향 HARQ까지 꺼서 상향 손실을 RLC만 메워야 함 → NT-17 수정 뒤 재시험", ph="n8",
+                       "\n(NOTE) disable_harq가 상향 HARQ까지 꺼서 상향 손실을 RLC만 메워야 함 → NT-17 수정 뒤 재시험" + INTERMIT18, ph="n8",
                        brief="상향 결함(NT-17)으로 RLF"))
         else:   # RLF 없음: 연결 유지도 행으로 보여 줌 (상향 결함은 NT-17에 그대로 있으나 이 실행에서는 최대 재전송까지 가지 않음)
             rows18.append(crow("✓", "연결 유지 (n8f)", "RLC 최대 재전송·RRC 재수립 0회",
                        "gnb_ntn_noharq.conf (상향 HARQ 처리도 생략됨, NT-17)", "피드백을 끈 구성에서도 RLF 없이 연결 유지"
-                       "\n(NOTE) 상향 HARQ 결함(NT-17)은 코드에 그대로: 상향으로 가는 STATUS·SRB1이 사라져도 이번 실행에서는 RLC 재전송이 최대치 전에 메움", ph="n8",
+                       "\n(NOTE) 상향 HARQ 결함(NT-17)은 코드에 그대로: 상향으로 가는 STATUS·SRB1이 사라져도 이번 실행에서는 RLC 재전송이 최대치 전에 메움" + INTERMIT18, ph="n8",
                        brief="n8f 연결 유지"))
         if n8r_: rows18.append(crow("–", "참고: 피드백 켠 같은 시험 (n8r)", f"버린 PDU {n8r_.get('drops')}개, 손실 {n8r_.get('lost_pct')}%, 순서 뒤바뀜 {n8r_.get('out_of_order')}", "gnb_ntn.conf", "–", ph="n8", brief="피드백 켠 대조 (참고)"))
         if rlcmax: rows18.append(crow("–", "참고: n3c 부하 시험", f"RLC 최대 재전송 {rlcmax}회 → RLF ({chain_txt(ch3).split(' · ')[0]}, 원인 NT-17: UL MCS 과상승, RLC 위임과 별개)", "–", "–", ph="n3", brief="n3c RLF는 NT-17 결함 (참고)"))

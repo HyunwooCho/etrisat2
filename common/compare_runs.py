@@ -14,6 +14,7 @@
 #     측정 의심    새 쪽 측정값이 '?·측정 없음·확인 불가·NA'처럼 값을 못 얻은 모양 → 먼저 스크립트·로그 문구(check_logs.py)를 볼 것
 #     값이 바뀜    양쪽 다 값이 있고 숫자가 달라짐 → OAI 동작이 바뀌었을 가능성 (같은 조건이면)
 #     판정만 바뀜  측정값(숫자)은 같은데 표시(✓✗△)만 바뀜 → 판정 규칙(스크립트)이 바뀜
+#     간헐적      같은 조건에서도 결과가 달라지는 행 (판정표 기대 칸에 '간헐적' 메모, 또는 아래 INTERMITTENT 목록) → 한 번의 차이로 OAI 탓이라 하지 말 것
 #     행 추가·삭제 한쪽에만 있는 행 → 스크립트가 바뀌었거나, 결과에 따라 생기는 행 (예: 접속된 Koffset에서만 나오는 행)
 #   '값만 바뀜'(표시 같음), '참고:' 관찰 행, 한쪽에만 있는 정보 행(–)은 -v에서만 목록에 보임 (개수는 요약에)
 # =============================================================================
@@ -25,6 +26,11 @@ SUSPECT = re.compile(r'\?|측정 (?:무효|없음)|확인 불가|기록 없음|�
 # 결과가 아니라 실행마다 달라지는 설정 값 (비교에서 뺌)
 ENV_SKIP = re.compile(r'^(date|oai|oai_desc|oai_tag|oai_dirty|tshark|src_hooks|bin_hooks)$|_hooks$|_sha256$|^oai_diff_sha$|^suite_|^cn_')
 NUM = re.compile(r'-?\d+(?:\.\d+)?')
+# 간헐적 행 (메모가 들어가기 전에 만든 판정표용): (TC, 행 이름 앞부분) → 근거
+INTERMITTENT = {
+    ('NT-17', '부하 중 연결 유지'): '끊김 횟수·연쇄 길이가 실행마다 크게 달라짐',
+    ('NT-18', '연결 유지 (n8f)'): '같은 빌드에서도 끊기기도 하고 유지되기도 함',
+}
 
 
 def load(p):
@@ -113,6 +119,16 @@ def nums(s):
     return NUM.findall(s or '')
 
 
+def intermittent(tc, a, b):
+    """간헐적 행이면 근거 문구, 아니면 None"""
+    for r in (b, a):
+        if r and '간헐적' in r.get('exp', ''):
+            m = re.search(r'간헐적: ([^\n]+)', r['exp'])
+            return m.group(1)[:90] if m else '판정표에 간헐적 표시'
+    lab = key1((b or a)['label'])
+    return next((v for (t, k), v in INTERMITTENT.items() if t == tc and lab.startswith(k)), None)
+
+
 def classify(a, b):
     """바뀐 행 → (분류, 설명) / 안 바뀌면 None"""
     if a is None:
@@ -194,6 +210,9 @@ def compare(ra, rb, verbose=False):
             if not c:
                 continue
             cat, why = c
+            im = intermittent(tc, a, b) if cat in ('값이 바뀜', '판정만 바뀜', '값만 바뀜') else None
+            if im:
+                cat, why = '간헐적', f'같은 조건에서도 달라지는 행: {im}'
             lab0 = (b or a)['label']
             info = cat == '행 추가·삭제' and (b or a)['mark'] in ('–', '')     # 한쪽에만 있는 정보 행(–): 실행마다 생겼다 없어짐
             if (cat == '값만 바뀜' or lab0.startswith('참고') or info) and not verbose:   # 판정과 무관한 관찰·정보 행, 같은 판정 안의 값 변화는 -v에서만
@@ -214,7 +233,9 @@ def compare(ra, rb, verbose=False):
             if res_ch and not ch:
                 ch.append(('판정만 바뀜', '- **[판정만 바뀜]** 행 차이 없이 TC 판정만 바뀜 → 판정 규칙(스크립트) 변경'))
                 cnt['판정만 바뀜'] += 1
-            order = ['측정 의심', '값이 바뀜', '판정만 바뀜', '행 추가·삭제', '값만 바뀜']
+            order = ['측정 의심', '값이 바뀜', '판정만 바뀜', '간헐적', '행 추가·삭제', '값만 바뀜']
+            if res_ch and ch and all(c == '간헐적' for c, _ in ch):
+                head += '  — 간헐적 행만 바뀜: 한 번의 차이로 OAI 탓이라 하지 말 것'
             body.append(head + '\n' + '\n'.join(x for _, x in sorted(ch, key=lambda t: order.index(t[0]))) + '\n')
     L.append('요약: ' + (', '.join(f'{k} {v}' for k, v in cnt.items()) or '바뀐 것 없음') + '\n')
     L += body
