@@ -9,6 +9,7 @@
 #   먼저 '조건'을 맞춰 봄: 시험 설정(run.env), conf 지문, 훅·수정 패치 구성, 시험 묶음 스크립트의 판. 다르면 결과 차이가 OAI 탓인지 가릴 수 없어 맨 위에 경고
 #     스크립트의 판 (common/suite_rev.sh가 남김): run.env의 suite_* = 시험을 돌린 스크립트, summary.env의 summ_* = 판정표를 만든 스크립트
 #       판정 스크립트만 다르면 두 실행을 같은 스크립트로 다시 summary 하면 됨 (시험을 다시 돌릴 필요 없음)
+#     코어망 이미지 (common/cn_rev.sh가 run.env에 남김: cn_<서비스>=<이미지> <이미지 ID>): docker pull 등으로 바뀌면 경고
 #   그다음 TC마다 판정표 행을 짝지어(행 이름으로, 안 되면 숫자를 뺀 이름으로) 바뀐 행을 넷으로 나눔
 #     측정 의심    새 쪽 측정값이 '?·측정 없음·확인 불가·NA'처럼 값을 못 얻은 모양 → 먼저 스크립트·로그 문구(check_logs.py)를 볼 것
 #     값이 바뀜    양쪽 다 값이 있고 숫자가 달라짐 → OAI 동작이 바뀌었을 가능성 (같은 조건이면)
@@ -22,7 +23,7 @@ MARKS = '✓✗△–'
 RANK = {'✓': 0, '–': 1, '△': 2, '✗': 3}
 SUSPECT = re.compile(r'\?|측정 (?:무효|없음)|확인 불가|기록 없음|로그 없음|결과 없음|찾지 못함|못 찾|읽지 못|\bNA\b|N/A|없음 \(|해당 로그 없음')
 # 결과가 아니라 실행마다 달라지는 설정 값 (비교에서 뺌)
-ENV_SKIP = re.compile(r'^(date|oai|oai_desc|oai_tag|oai_dirty|tshark|src_hooks|bin_hooks)$|_hooks$|_sha256$|^oai_diff_sha$|^suite_')
+ENV_SKIP = re.compile(r'^(date|oai|oai_desc|oai_tag|oai_dirty|tshark|src_hooks|bin_hooks)$|_hooks$|_sha256$|^oai_diff_sha$|^suite_|^cn_')
 NUM = re.compile(r'-?\d+(?:\.\d+)?')
 
 
@@ -158,13 +159,22 @@ def compare(ra, rb, verbose=False):
         warn.append(f"판정표를 만든 스크립트가 다름: {rev_txt(ra['summ'], 'summ')} → {rev_txt(rb['summ'], 'summ')} — "
                     f"판정 차이가 스크립트 탓일 수 있음 → 두 실행을 지금 스크립트로 다시 summary 한 뒤 비교")
     unk = [r['name'] for r, e in ((ra, ea), (rb, eb)) if not e.get('suite_code') or not r['summ'].get('summ_code')]
+    # 코어망 이미지: 둘 다 기록이 있을 때만 비교 (서비스가 한쪽에만 있어도 다름)
+    ca = {k: v for k, v in ea.items() if k.startswith('cn_') and k not in ('cn_project', 'cn_error')}
+    cb = {k: v for k, v in eb.items() if k.startswith('cn_') and k not in ('cn_project', 'cn_error')}
+    if ca and cb and ca != cb:
+        cd = [f"{k[3:]} {ca.get(k, '(없음)').split()[-1]} → {cb.get(k, '(없음)').split()[-1]}" for k in sorted(set(ca) | set(cb)) if ca.get(k) != cb.get(k)]
+        warn.append('코어망 이미지가 다름 (docker pull?): ' + ', '.join(cd))
+    for r, e in ((ra, ea), (rb, eb)):
+        if e.get('cn_error'):
+            L.append(f"_{r['name']}: 코어망 이미지 기록 실패 ({e['cn_error']})_\n")
     if envd:
         warn.append('시험 설정이 다름: ' + '; '.join(f'{k} {short(x, 40)} → {short(y, 40)}' for k, x, y in envd[:8]) + (f' 외 {len(envd) - 8}개' if len(envd) > 8 else ''))
     if warn:
         L.append('**⚠ 조건이 다름 — 아래 차이가 OAI 탓인지 이 차이 탓인지 먼저 가를 것**\n')
         L += [f'- {w}' for w in warn] + ['']
     else:
-        L.append(f"조건 같음: 훅 `{ra['hooks'] or '없음'}`, conf·시험 설정" + ('' if unk else '·스크립트 판') + f" 동일 → 차이는 OAI({ta} → {tb})" + (' 또는 스크립트 쪽' if unk else '') + "\n")
+        L.append(f"조건 같음: 훅 `{ra['hooks'] or '없음'}`, conf·시험 설정" + ('' if unk else '·스크립트 판') + ('·코어망 이미지' if ca and cb else '') + f" 동일 → 차이는 OAI({ta} → {tb})" + (' 또는 스크립트 쪽' if unk else '') + "\n")
     if unk:
         L.append(f"_스크립트 판 기록 없음 ({', '.join(unk)}: suite_rev.sh 전에 돈 실행) → 스크립트가 같았는지 확인할 수 없음. "
                  f"판정 쪽만이라도 맞추려면 두 실행을 지금 스크립트로 다시 summary_\n")

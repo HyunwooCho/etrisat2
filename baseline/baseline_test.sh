@@ -700,6 +700,7 @@ cmd_run() {
              SEC_CYCLES SEC_CIPHER SEC_INTEGRITY; do
       printf '%s=%q\n' "$v" "${!v}"; done; } >"$RUN_DIR/run.env"
   bash "${SCRIPT_DIR%/*}/common/suite_rev.sh" suite "$SCRIPT_DIR/$(basename "$0")" >>"$RUN_DIR/run.env"   # 시험 묶음의 판 (compare_runs.py가 비교)
+  bash "${SCRIPT_DIR%/*}/common/cn_rev.sh" "${AMF_CONTAINER:-oai-amf}" >>"$RUN_DIR/run.env" 2>/dev/null || true   # 코어망 이미지 (docker pull로 바뀌면 compare_runs.py가 경고)
   git -C "$OAI_DIR" diff --no-color --no-ext-diff --src-prefix=a/ --dst-prefix=b/ HEAD >"$RUN_DIR/oai.diff" 2>/dev/null   # 기록만 (대시보드 '코드 수정' 표)
   python3 "${SCRIPT_DIR%/*}/common/hook_meta.py" "${SCRIPT_DIR%/*}" "$RUN_DIR/hook_meta.json" 2>/dev/null || true   # 훅 패치 제목 (대시보드 코드 수정 표 내용 칸)
   # 실제 사용한 구성을 고정 이름(gnb.conf, ue.conf)으로 보관, 원래 경로는 run.env의 GNB_CONF/UE_CONF

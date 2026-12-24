@@ -436,6 +436,7 @@ cmd_run() {
     for v in R1_PRE R1_HOLD R2_CYCLES R3_TIME R3_HARQ R3_ORBIT R4_TIME IPERF_UDP_BW R3_LOSS_MAX R4_STALL_MAX; do echo "$v=${!v}"; done
   } >"$RUN_DIR/run.env"
   bash "${SCRIPT_DIR%/*}/common/suite_rev.sh" suite "$SCRIPT_DIR/$(basename "$0")" >>"$RUN_DIR/run.env"   # 시험 묶음의 판 (compare_runs.py가 비교)
+  bash "${SCRIPT_DIR%/*}/common/cn_rev.sh" "${AMF_CONTAINER:-oai-amf}" >>"$RUN_DIR/run.env" 2>/dev/null || true   # 코어망 이미지 (docker pull로 바뀌면 compare_runs.py가 경고)
   git -C "$OAI_DIR" diff --no-color --no-ext-diff --src-prefix=a/ --dst-prefix=b/ HEAD >"$RUN_DIR/oai.diff" 2>/dev/null
   python3 "${SCRIPT_DIR%/*}/common/hook_meta.py" "${SCRIPT_DIR%/*}" "$RUN_DIR/hook_meta.json" 2>/dev/null || true   # 훅 패치 제목 (대시보드 코드 수정 표 내용 칸)
   log "RN 시험 시작: ${phases[*]} → $RUN_DIR"

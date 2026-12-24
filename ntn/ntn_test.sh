@@ -1402,6 +1402,7 @@ cmd_run() {
     echo "bin_hooks=$(for h in $HOOK_NAMES; do { bin_has nr-softmodem $h || bin_has nr-uesoftmodem $h; } && printf '%s ' $h; done)"   # 실제 실행한 빌드 (회차 시행 기준)
   } >"$RUN_DIR/run.env"
   bash "${SCRIPT_DIR%/*}/common/suite_rev.sh" suite "$SCRIPT_DIR/$(basename "$0")" >>"$RUN_DIR/run.env"   # 시험 묶음의 판 (compare_runs.py가 비교)
+  bash "${SCRIPT_DIR%/*}/common/cn_rev.sh" "${AMF_CONTAINER:-oai-amf}" >>"$RUN_DIR/run.env" 2>/dev/null || true   # 코어망 이미지 (docker pull로 바뀌면 compare_runs.py가 경고)
   cp "$GNB_CONF" "$RUN_DIR/gnb_ntn.conf"; cp "$UE_CONF" "$RUN_DIR/ue_ntn.conf"; cp "$UECAP" "$RUN_DIR/"
   [[ -f $BL_GNB_CONF ]] && cp "$BL_GNB_CONF" "$RUN_DIR/gnb.conf"
   conf_check "$RUN_DIR/gnb_ntn.conf" "$RUN_DIR/ue_ntn.conf" "${BL_GNB_CONF}" "$(basename "$GNB_CONF")" >"$RUN_DIR/conf_summary.txt"

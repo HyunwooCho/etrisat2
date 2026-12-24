@@ -25,6 +25,7 @@
 !/common/check_logs.py
 !/common/compare_runs.py
 !/common/suite_rev.sh
+!/common/cn_rev.sh
 
 # ---- cn5g (루트 하나만; 그룹 폴더의 cn5g 사본은 안 올림) ----
 !/cn5g/
