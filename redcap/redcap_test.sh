@@ -1003,6 +1003,7 @@ cmd_run() {
     echo "src_hooks=$(for h in $(hook_envs); do src_has "$h" && printf '%s ' "$h"; done)"
     echo "bin_hooks=$(for h in $(hook_envs); do { bin_has nr-softmodem "$h" || bin_has nr-uesoftmodem "$h"; } && printf '%s ' "$h"; done)"   # 실제 실행한 빌드
   } >"$RUN_DIR/run.env"
+  bash "${SCRIPT_DIR%/*}/common/suite_rev.sh" suite "$SCRIPT_DIR/$(basename "$0")" >>"$RUN_DIR/run.env"   # 시험 묶음의 판 (compare_runs.py가 비교)
   cp "$GNB_CONF" "$UE_CONF_N" "$UECAP_N" "$UE_CONF_R" "$UECAP_R" "$RUN_DIR/"
   [[ -f $UE_CONF_R2 ]] && cp "$UE_CONF_R2" "$RUN_DIR/"
   [[ -f $BL_GNB_CONF ]] && cp "$BL_GNB_CONF" "$RUN_DIR/gnb.conf"
@@ -1543,7 +1544,7 @@ cmd_bundle() {
   local up=$dir/upload name f; name=$(basename "$dir")
   rm -rf "$up"; mkdir -p "$up"
   shopt -s nullglob
-  for f in rc_dash.json rc_summary.txt rc_observations.md rc_code_scan.md rc_code_scan.json conf_summary.txt run.env runner.log oai.diff hook_meta.json \
+  for f in rc_dash.json rc_summary.txt rc_observations.md rc_code_scan.md rc_code_scan.json conf_summary.txt run.env summary.env runner.log oai.diff hook_meta.json \
            gnb_runs.csv ue_runs.csv p4_cycles.csv p4_data.csv p4_after.csv gnb.conf \
            gnb_rc.conf gnb_rc_barred.conf gnb_rc_2layer.conf ue.conf ue_rc2.conf ue_rc.conf uecap.xml uecap_rc.xml uecap_rc_longsn.xml uecap_rc_64qam.xml uecap_rc_2rx.xml; do
     [[ -f $dir/$f ]] && cp "$dir/$f" "$up/"
@@ -1588,6 +1589,7 @@ cmd_bundle() {
 cmd_summary() {  # summary <결과 디렉터리 또는 풀어 둔 업로드 묶음> — RC 항목별 결과표(rc_summary.txt) + 대시보드 데이터(rc_dash.json)
   need_run_dir summary "${1:-}"
   local dir=${1%/}
+  bash "${SCRIPT_DIR%/*}/common/suite_rev.sh" summ "$SCRIPT_DIR/$(basename "$0")" >"$dir/summary.env" 2>/dev/null || true   # 판정표를 만든 스크립트의 판
   [[ -f $dir/rc_code_scan.json ]] || cmd_scan "$dir" >/dev/null
   HOOK_ROOT="${SCRIPT_DIR%/*}" python3 - "$dir" <<'PY_SUMMARY'
 # RC 항목별 자동 판정 → rc_summary.txt (표), rc_dash.json (대시보드 test_dashboard.html이 읽는 데이터)

@@ -1401,6 +1401,7 @@ cmd_run() {
     echo "src_hooks=$(for h in $HOOK_NAMES; do src_has $h && printf '%s ' $h; done)"
     echo "bin_hooks=$(for h in $HOOK_NAMES; do { bin_has nr-softmodem $h || bin_has nr-uesoftmodem $h; } && printf '%s ' $h; done)"   # 실제 실행한 빌드 (회차 시행 기준)
   } >"$RUN_DIR/run.env"
+  bash "${SCRIPT_DIR%/*}/common/suite_rev.sh" suite "$SCRIPT_DIR/$(basename "$0")" >>"$RUN_DIR/run.env"   # 시험 묶음의 판 (compare_runs.py가 비교)
   cp "$GNB_CONF" "$RUN_DIR/gnb_ntn.conf"; cp "$UE_CONF" "$RUN_DIR/ue_ntn.conf"; cp "$UECAP" "$RUN_DIR/"
   [[ -f $BL_GNB_CONF ]] && cp "$BL_GNB_CONF" "$RUN_DIR/gnb.conf"
   conf_check "$RUN_DIR/gnb_ntn.conf" "$RUN_DIR/ue_ntn.conf" "${BL_GNB_CONF}" "$(basename "$GNB_CONF")" >"$RUN_DIR/conf_summary.txt"
@@ -3041,6 +3042,7 @@ PY_SCAN
 cmd_summary() {
   need_run_dir summary "${1:-}"
   local dir=${1%/}
+  bash "${SCRIPT_DIR%/*}/common/suite_rev.sh" summ "$SCRIPT_DIR/$(basename "$0")" >"$dir/summary.env" 2>/dev/null || true   # 판정표를 만든 스크립트의 판
   [[ -f $dir/nt_code_scan.json ]] || cmd_scan "$dir" >/dev/null
   local mu; mu=$(grep -o -- '--numerology [0-9]' <<<"$UE_OPTS" | awk '{print $2}')
   echo "NT 결과표 만드는 중: 회차 로그·디코딩 결과 분석 (로그가 크면 수십 초)" >&2
@@ -7320,7 +7322,7 @@ cmd_bundle() {
   local up=$dir/upload name f; name=$(basename "$dir")
   rm -rf "$up"; mkdir -p "$up"
   shopt -s nullglob
-  for f in nt_dash.json nt_summary.txt nt_observations.md nt_code_scan.md nt_code_scan.json conf_summary.txt run.env runner.log oai.diff hook_meta.json oai_disable_harq.json \
+  for f in nt_dash.json nt_summary.txt nt_observations.md nt_code_scan.md nt_code_scan.json conf_summary.txt run.env summary.env runner.log oai.diff hook_meta.json oai_disable_harq.json \
            gnb_runs.csv cycles.csv n6_recovery.csv n8_result.csv feeder_outage.csv feeder_long.csv feeder_marks.txt gnb_ntn.conf gnb_ntn_harq32.conf gnb_ntn_noharq.conf ue_ntn.conf ue_ntn_poserr.conf gnb.conf uecap.xml; do
     [[ -f $dir/$f ]] && cp "$dir/$f" "$up/"
   done

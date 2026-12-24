@@ -699,6 +699,7 @@ cmd_run() {
              HOLD_SEC IDLE_GAP DATA_CYCLES DN_IP PING_COUNT IPERF_TIME IPERF_UDP_BW IPERF_PROTO CLEAN_RAW CN_IF DEBUG_FIRST DEBUG_OPTS RECORD_EXTRA UECAP_FILE \
              SEC_CYCLES SEC_CIPHER SEC_INTEGRITY; do
       printf '%s=%q\n' "$v" "${!v}"; done; } >"$RUN_DIR/run.env"
+  bash "${SCRIPT_DIR%/*}/common/suite_rev.sh" suite "$SCRIPT_DIR/$(basename "$0")" >>"$RUN_DIR/run.env"   # 시험 묶음의 판 (compare_runs.py가 비교)
   git -C "$OAI_DIR" diff --no-color --no-ext-diff --src-prefix=a/ --dst-prefix=b/ HEAD >"$RUN_DIR/oai.diff" 2>/dev/null   # 기록만 (대시보드 '코드 수정' 표)
   python3 "${SCRIPT_DIR%/*}/common/hook_meta.py" "${SCRIPT_DIR%/*}" "$RUN_DIR/hook_meta.json" 2>/dev/null || true   # 훅 패치 제목 (대시보드 코드 수정 표 내용 칸)
   # 실제 사용한 구성을 고정 이름(gnb.conf, ue.conf)으로 보관, 원래 경로는 run.env의 GNB_CONF/UE_CONF
@@ -804,6 +805,7 @@ run_hint() {  # run_hint <run_dir> — 다음에 할 일
 cmd_summary() {  # summary <결과 디렉터리 또는 풀어 둔 업로드 묶음> — summary.txt(회차 통계) + bl_summary.txt·bl_dash.json(BL 판정)
   need_run_dir summary "${1:-}"
   local dir=${1%/}
+  bash "${SCRIPT_DIR%/*}/common/suite_rev.sh" summ "$SCRIPT_DIR/$(basename "$0")" >"$dir/summary.env" 2>/dev/null || true   # 판정표를 만든 스크립트의 판
   python3 - "$dir" >"$dir/summary.txt" <<'PY'   # 회차 통계 (파일만: 업로드 묶음·베이스라인 대시보드 스킬 입력). 화면에는 BL 결과표만
 import csv, statistics as st, sys, os
 d = sys.argv[1]
@@ -1832,7 +1834,7 @@ cmd_bundle() {  # bundle <run_dir> — 업로드 묶음 (분석 결과 + 구성 
   if [[ ! -f $dir/bl_dash.json || ! -f $dir/baseline_timing.json ]] || (( ${#pc[@]} && ! ${#dec[@]} )); then cmd_analyze "$dir"; fi
   rm -rf "$up"; mkdir -p "$up"
   # 판정·분석 결과, 회차 지표·데이터 시험
-  for f in summary.txt bl_summary.txt bl_dash.json cycles.csv data.csv run.env runner.log progress.json bl07_entity.txt baseline.md baseline_timing.json \
+  for f in summary.txt bl_summary.txt bl_dash.json cycles.csv data.csv run.env summary.env runner.log progress.json bl07_entity.txt baseline.md baseline_timing.json \
            conf_summary.txt sec_cipher.json cycles_sec.csv data_sec.csv gnb_sec.conf oai.diff hook_meta.json \
            "$dir"/data_c* "$dir"/data_s* "$dir"/*_T_counts.txt "$dir"/*_rrc_*.txt "$dir"/*_rrc_*.gz "$dir"/*_mac_harq.tsv.gz; do
     f=${f#"$dir"/}; [[ -f $dir/$f ]] && cp "$dir/$f" "$up/"

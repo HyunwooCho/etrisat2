@@ -435,6 +435,7 @@ cmd_run() {
     echo "bin_redcap=$(bin_has nr-uesoftmodem 'Use RedCap CCCH LCID' && echo 1 || echo 0)"
     for v in R1_PRE R1_HOLD R2_CYCLES R3_TIME R3_HARQ R3_ORBIT R4_TIME IPERF_UDP_BW R3_LOSS_MAX R4_STALL_MAX; do echo "$v=${!v}"; done
   } >"$RUN_DIR/run.env"
+  bash "${SCRIPT_DIR%/*}/common/suite_rev.sh" suite "$SCRIPT_DIR/$(basename "$0")" >>"$RUN_DIR/run.env"   # 시험 묶음의 판 (compare_runs.py가 비교)
   git -C "$OAI_DIR" diff --no-color --no-ext-diff --src-prefix=a/ --dst-prefix=b/ HEAD >"$RUN_DIR/oai.diff" 2>/dev/null
   python3 "${SCRIPT_DIR%/*}/common/hook_meta.py" "${SCRIPT_DIR%/*}" "$RUN_DIR/hook_meta.json" 2>/dev/null || true   # 훅 패치 제목 (대시보드 코드 수정 표 내용 칸)
   log "RN 시험 시작: ${phases[*]} → $RUN_DIR"
@@ -914,6 +915,7 @@ PY_OBS
 cmd_summary() {  # summary <결과 디렉터리 또는 풀어 둔 업로드 묶음> — rn_summary.txt + rn_dash.json
   need_run_dir summary "${1:-}"
   local dir=${1%/}
+  bash "${SCRIPT_DIR%/*}/common/suite_rev.sh" summ "$SCRIPT_DIR/$(basename "$0")" >"$dir/summary.env" 2>/dev/null || true   # 판정표를 만든 스크립트의 판
   [[ -f $dir/obs/rn.json ]] || log "[경고] obs/rn.json 없음 (observe 전) → 로그·CSV로만 판정"
   HOOK_ROOT="${SCRIPT_DIR%/*}" python3 - "$dir" <<'PY_SUMMARY'
 # RN 항목별 자동 판정 → rn_summary.txt (표), rn_dash.json (test_dashboard.html). 근거 표 한 행 = 표지 | 항목 | 실측 | 설정 | 기대 동작
@@ -1781,7 +1783,7 @@ cmd_bundle() {  # bundle <run_dir> — 업로드 묶음 (판정·관측·설정�
   [[ -f $dir/rn_summary.txt && -f $dir/rn_dash.json ]] || cmd_summary "$dir" >/dev/null
   up=$dir/upload; name=$(basename "$dir"); rm -rf "$up"; mkdir -p "$up"
   shopt -s nullglob
-  for f in rn_dash.json rn_summary.txt rn_observations.md run.env runner.log oai.diff hook_meta.json gnb_runs.csv ue_runs.csv r3_pair.csv phase_analysis.log \
+  for f in rn_dash.json rn_summary.txt rn_observations.md run.env summary.env runner.log oai.diff hook_meta.json gnb_runs.csv ue_runs.csv r3_pair.csv phase_analysis.log \
            "$(basename "$GNB_CONF")" "$(basename "$UE_CONF")" "$(basename "$UECAP")" "$(basename "$UE_CONF_B")" "$(basename "$UECAP_B")" gnb_rn_harq32.conf gnb_rn_r3.conf r3_orbit.txt; do
     [[ -f $dir/$f ]] && cp "$dir/$f" "$up/"
   done

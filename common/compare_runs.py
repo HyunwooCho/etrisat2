@@ -6,7 +6,9 @@
 #   python3 common/compare_runs.py --set <묶음 폴더>            <태그>/<그룹>/ 아래의 실행을 그룹마다 태그 순서로 이어서 비교
 #     -v: 판정(표시)은 같고 값만 바뀐 행도 보여 줌     --md <파일>: 결과를 Markdown으로도 저장
 #
-#   먼저 '조건'을 맞춰 봄: 시험 설정(run.env), conf 지문, 훅·수정 패치 구성. 다르면 결과 차이가 OAI 탓인지 가릴 수 없어 맨 위에 경고
+#   먼저 '조건'을 맞춰 봄: 시험 설정(run.env), conf 지문, 훅·수정 패치 구성, 시험 묶음 스크립트의 판. 다르면 결과 차이가 OAI 탓인지 가릴 수 없어 맨 위에 경고
+#     스크립트의 판 (common/suite_rev.sh가 남김): run.env의 suite_* = 시험을 돌린 스크립트, summary.env의 summ_* = 판정표를 만든 스크립트
+#       판정 스크립트만 다르면 두 실행을 같은 스크립트로 다시 summary 하면 됨 (시험을 다시 돌릴 필요 없음)
 #   그다음 TC마다 판정표 행을 짝지어(행 이름으로, 안 되면 숫자를 뺀 이름으로) 바뀐 행을 넷으로 나눔
 #     측정 의심    새 쪽 측정값이 '?·측정 없음·확인 불가·NA'처럼 값을 못 얻은 모양 → 먼저 스크립트·로그 문구(check_logs.py)를 볼 것
 #     값이 바뀜    양쪽 다 값이 있고 숫자가 달라짐 → OAI 동작이 바뀌었을 가능성 (같은 조건이면)
@@ -20,7 +22,7 @@ MARKS = '✓✗△–'
 RANK = {'✓': 0, '–': 1, '△': 2, '✗': 3}
 SUSPECT = re.compile(r'\?|측정 (?:무효|없음)|확인 불가|기록 없음|로그 없음|결과 없음|찾지 못함|못 찾|읽지 못|\bNA\b|N/A|없음 \(|해당 로그 없음')
 # 결과가 아니라 실행마다 달라지는 설정 값 (비교에서 뺌)
-ENV_SKIP = re.compile(r'^(date|oai|oai_desc|oai_tag|oai_dirty|tshark|src_hooks|bin_hooks)$|_hooks$|_sha256$|^oai_diff_sha$')
+ENV_SKIP = re.compile(r'^(date|oai|oai_desc|oai_tag|oai_dirty|tshark|src_hooks|bin_hooks)$|_hooks$|_sha256$|^oai_diff_sha$|^suite_')
 NUM = re.compile(r'-?\d+(?:\.\d+)?')
 
 
@@ -42,8 +44,20 @@ def load(p):
     elif os.path.exists(os.path.join(d, 'oai.diff')):
         c = collections.Counter(re.findall(r'\b[A-Z][A-Z0-9]*-DIAG\b', open(os.path.join(d, 'oai.diff'), errors='replace').read()))
         hooks = ' '.join(f'{v} {k}' for k, v in sorted(c.items()))
+    summ = {}
+    if os.path.exists(os.path.join(d, 'summary.env')):
+        for l in open(os.path.join(d, 'summary.env'), errors='replace'):
+            if '=' in l:
+                k, v = l.rstrip('\n').split('=', 1); summ[k] = v
     name = open(os.path.join(d, 'run_name.txt')).read().strip() if os.path.exists(os.path.join(d, 'run_name.txt')) else os.path.basename(d.rstrip('/'))
-    return dict(name=name, dash=json.load(open(f)), env=env, hooks=hooks)
+    return dict(name=name, dash=json.load(open(f)), env=env, hooks=hooks, summ=summ, dir=d)
+
+
+def rev_txt(m, pre):
+    """스크립트 판 한 줄: 커밋 + 커밋 안 한 수정 수 + 내용 지문"""
+    r = m.get(f'{pre}_rev') or '커밋 모름'
+    d = m.get(f'{pre}_dirty', '0')
+    return f"{r.split()[0] if r.split() else r}{' + 수정 ' + d + '개' if d not in ('', '0') else ''} (지문 {m.get(f'{pre}_code', '?')})"
 
 
 def tag_of(r):
@@ -135,13 +149,25 @@ def compare(ra, rb, verbose=False):
         warn.append(f"훅·수정 패치 구성이 다름: `{ra['hooks'] or '없음'}` → `{rb['hooks'] or '없음'}`")
     if conf:
         warn.append('conf 파일이 다름: ' + ', '.join(conf))
+    # 스크립트의 판: 시험 절차(run.env suite_*), 판정(summary.env summ_*)
+    sa, sb = ea.get('suite_code'), eb.get('suite_code')
+    if sa and sb and sa != sb:
+        warn.append(f"시험을 돌린 스크립트가 다름: {rev_txt(ea, 'suite')} → {rev_txt(eb, 'suite')} — 회차 구성·순서·시간이 달라졌을 수 있음")
+    qa, qb = ra['summ'].get('summ_code'), rb['summ'].get('summ_code')
+    if qa and qb and qa != qb:
+        warn.append(f"판정표를 만든 스크립트가 다름: {rev_txt(ra['summ'], 'summ')} → {rev_txt(rb['summ'], 'summ')} — "
+                    f"판정 차이가 스크립트 탓일 수 있음 → 두 실행을 지금 스크립트로 다시 summary 한 뒤 비교")
+    unk = [r['name'] for r, e in ((ra, ea), (rb, eb)) if not e.get('suite_code') or not r['summ'].get('summ_code')]
     if envd:
         warn.append('시험 설정이 다름: ' + '; '.join(f'{k} {short(x, 40)} → {short(y, 40)}' for k, x, y in envd[:8]) + (f' 외 {len(envd) - 8}개' if len(envd) > 8 else ''))
     if warn:
         L.append('**⚠ 조건이 다름 — 아래 차이가 OAI 탓인지 이 차이 탓인지 먼저 가를 것**\n')
         L += [f'- {w}' for w in warn] + ['']
     else:
-        L.append(f"조건 같음: 훅 `{ra['hooks'] or '없음'}`, conf·시험 설정 동일 → 차이는 OAI({ta} → {tb}) 또는 스크립트 쪽\n")
+        L.append(f"조건 같음: 훅 `{ra['hooks'] or '없음'}`, conf·시험 설정" + ('' if unk else '·스크립트 판') + f" 동일 → 차이는 OAI({ta} → {tb})" + (' 또는 스크립트 쪽' if unk else '') + "\n")
+    if unk:
+        L.append(f"_스크립트 판 기록 없음 ({', '.join(unk)}: suite_rev.sh 전에 돈 실행) → 스크립트가 같았는지 확인할 수 없음. "
+                 f"판정 쪽만이라도 맞추려면 두 실행을 지금 스크립트로 다시 summary_\n")
     # 2) TC별
     VA = {v['tc']: v for v in ra['dash'].get('verdict', [])}
     VB = {v['tc']: v for v in rb['dash'].get('verdict', [])}
