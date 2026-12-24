@@ -6796,10 +6796,31 @@ if c3c and c3c.get("attach_ok") == "1":
     dl_rtx = sum(dl3[1:]) if dl3 else None; ul_rtx = sum(ul3[1:]) if ul3 else None
     ue_ab = c3c.get("ue_exit", "") not in ("", "-")
     ut3 = rd("ue_n3c.log") or rd("ue_n3c.log.gz", True) or ""
+    def rlf_chain(t, gap=3.0):
+        """UE 로그의 RLC 최대 재전송(→ RLF)을 연쇄로 묶음: 앞 끊김에서 gap 초 안에 다시 끊기면 같은 사건 (재수립 직후 또 끊긴 것)
+        → dict(n 끊김 수, ev 사건 수, first UE 기동 뒤 첫 끊김 s, longest 가장 긴 연쇄의 끊김 수, gaps 연쇄 안 간격, held 마지막 끊김 뒤 UE 정지까지 s)"""
+        ts = [float(m) for m in re.findall(r"^(\d+\.\d+) .*RLC reached max retransmissions", t, re.M)]
+        t0 = re.search(r"^(\d+\.\d+) ", t, re.M); tl = re.findall(r"^(\d+\.\d+) ", t[-20000:], re.M)
+        if not ts:
+            return dict(n=0, ev=0)
+        ev, gaps = [[ts[0]]], []
+        for a, b in zip(ts, ts[1:]):
+            (ev[-1].append(b), gaps.append(b - a)) if b - a <= gap else ev.append([b])
+        return dict(n=len(ts), ev=len(ev), longest=max(map(len, ev)), gaps=gaps,
+                    first=ts[0] - float(t0.group(1)) if t0 else None, held=float(tl[-1]) - ts[-1] if tl else None)
+    def chain_txt(c):
+        """'끊김 사건 1회 (연쇄 30회, 0.5~1.1 s 간격) · 첫 끊김 UE 기동 27.0 s 뒤 · 마지막 끊김 뒤 37 s 유지'"""
+        if not c["n"]:
+            return ""
+        s_ = f"끊김 사건 {c['ev']}회" + (f" (연쇄: 한 사건에 최대 {c['longest']}번 끊김, {min(c['gaps']):.1f}{'' if f"{min(c['gaps']):.1f}" == f"{max(c['gaps']):.1f}" else f"~{max(c['gaps']):.1f}"} s 간격)" if c["longest"] > 1 else "")
+        if c.get("first") is not None: s_ += f" · 첫 끊김 UE 기동 {c['first']:.1f} s 뒤"
+        if c.get("held") is not None: s_ += f" · 마지막 끊김 뒤 {c['held']:.0f} s 유지 (UE 정지까지)"
+        return s_
     reest = ut3.count("Received RRCReestablishment")      # 재수립 = RLF 뒤 복구. 38.331 5.3.7.2: 재수립 시작 때 UE는 spCellConfig(피드백 비활성 비트맵 포함)를 해제
     skipped = ut3.count("skipping DLSCH ACK/NACK")
     rlcmax = ut3.count("RLC reached max retransmissions")   # UE 송신 RLC AM이 최대 재전송 → RLF → 재수립
     rlcwho = collections.Counter(re.findall(r"max RETX reached on ((?:SRB|DRB) \d+)", ut3))
+    ch3 = rlf_chain(ut3)
     # NT-17: HARQ 피드백 비활성 동작 (n3c, gnb_ntn_noharq.conf). 하향 피드백만 꺼지고 상향은 그대로여야 함
     um_a_max = max(um_a)[0] if um_a else None
     mcs_hi = bool(ulmx) and um_a_max is not None and ulmx[0] > um_a_max      # 피드백 켠 n3a보다 높이 오름
@@ -6845,7 +6866,7 @@ if c3c and c3c.get("attach_ok") == "1":
              brief=(f"UL 전달률 {pc(dlv3)} (n3a {pc(dlva)})" if dlv3 is not None else ("UL 전달률 측정 무효 (UE 캡처 누락)" if dlv_raw[0] is not None else "UL 전달률 측정 없음")))),
         crow("✗" if (rlcmax or reest or ue_ab) else "✓", "부하 중 연결 유지",
              ((f"연결 끊김: RLC 최대 재전송 도달 {rlcmax}회" + (f" ({', '.join(f'{k} {v}회' for k, v in rlcwho.items())})" if rlcwho else "")
-               + f" → 무선 링크 실패(RLF) → RRC 재수립 {reest}회") if (rlcmax or reest) else "연결 유지 (RLF·재수립 0회)")
+               + f" → 무선 링크 실패(RLF) → RRC 재수립 {reest}회" + (f"\n{chain_txt(ch3)}" if ch3["n"] else "")) if (rlcmax or reest) else "연결 유지 (RLF·재수립 0회)")
              + (f"\nUE 중단: {c3c.get('ue_exit')}" if ue_ab else ""),
              "UDP·TCP 부하 (n3과 같음)",
              "부하가 끝날 때까지 연결이 끊기지 않음"
@@ -6853,8 +6874,9 @@ if c3c and c3c.get("attach_ok") == "1":
                  + "PUSCH가 복호에 실패했고, gNB가 실패를 무시해 재전송도 없이 상향 데이터가 사라짐" + (f"(UL 전달률 {pc(dlv3)})" if dlv3 is not None else "")
                  + ". 그 안의 RRC 제어 메시지(SRB1)를 RLC가 최대 재전송까지 다시 보내도 끝내 전달하지 못함") if (mcs_hi or loss_bad) and (rlcmax or reest) else "")
              + ("\n(NOTE) 연결은 유지되나 상향 전달이 n3a보다 크게 낮음 (위 '상향 데이터 전달'): RLF까지 가지 않았을 뿐 상향 결함은 그대로" if loss_bad and not (rlcmax or reest) else "")
+             + ("\n(NOTE) 끊김 횟수는 실행마다 크게 다름: 재수립 직후 다시 끊기는 연쇄가 생기면 수십 회가 됨 (w35 30회 = 사건 1회). 비교는 '사건 수'와 '첫 끊김까지 시간'으로" if ch3["n"] else "")
              + ("\n(NOTE) 재수립하면 UE는 피드백 끄기 설정을 버리고 HARQ 피드백을 다시 켬(38.331 5.3.7.2): 재수립 뒤 구간은 피드백이 켜진 채로 동작한 결과" if reest else ""),
-             ph="n3", brief=(f"부하 중 연결 끊김 (RLF {max(rlcmax, reest)}회)" if (rlcmax or reest) else ("UE 중단" if ue_ab else "부하 중 연결 유지"))),
+             ph="n3", brief=(f"부하 중 연결 끊김 (사건 {ch3['ev'] or 1}회, RLF {max(rlcmax, reest)}회)" if (rlcmax or reest) else ("UE 중단" if ue_ab else "부하 중 연결 유지"))),
         crow("–", "참고: gNB 상향 HARQ 재전송 통계", f"{ul_rtx if ul_rtx is not None else '?'}건 (ulsch_rounds {'/'.join(map(str, ul3)) if ul3 else '?'})", "–",
              "(NOTE) OAI는 disable_harq이면 상향 HARQ 처리(handle_nr_ul_harq)를 건너뛰어 실패가 통계에 잡히지 않음 → 그래서 0"
              "\n(NOTE) 같은 함수에서 세는 ulsch_errors·ulsch_DTX도 0으로 보임: 0은 '실패 없음'이 아니라 '세지 않음' (손실은 위 TCP UL로 확인)", ph="n3",
@@ -6917,6 +6939,7 @@ if c3c and c3c.get("attach_ok") == "1":
         uf_ = rd("ue_n8f.log") or rd("ue_n8f.log.gz", True) or ""
         rmx = uf_.count("RLC reached max retransmissions"); rre = uf_.count("Received RRCReestablishment")
         who8 = collections.Counter(re.findall(r"max RETX reached on ((?:SRB|DRB) \d+)", uf_))
+        ch8 = rlf_chain(uf_)
         drp = int(n8f.get("drops") or 0); lost = num(n8f.get("lost_pct")); ooo = num(n8f.get("out_of_order"))
         dl_ok = drp > 0 and lost is not None and lost < 1 and not ooo   # 하향 RLC 위임 자체는 성공
         ok18 = dl_ok and not rmx and not rre
@@ -6928,7 +6951,8 @@ if c3c and c3c.get("attach_ok") == "1":
         if rmx or rre:
             rows18.append(crow("✗", "연결 유지 (n8f) [원인 NT-17]",
                        f"UE RLC 최대 재전송 {rmx}회 ({', '.join(f'{k} {v}회' for k, v in who8.items()) or '베어러 미상'}), RRC 재수립 {rre}회"
-                       "\n→ UE 송신(상향) RLC가 최대 재전송에 도달: 하향 위임이 아니라 상향 HARQ 결함(NT-17)으로 끊김",
+                       + (f"\n{chain_txt(ch8)}" if ch8["n"] else "")
+                       + "\n→ UE 송신(상향) RLC가 최대 재전송에 도달: 하향 위임이 아니라 상향 HARQ 결함(NT-17)으로 끊김",
                        "gnb_ntn_noharq.conf (상향 HARQ도 꺼짐)", "피드백을 끈 구성에서도 RLF 없이 연결 유지"
                        "\n(NOTE) disable_harq가 상향 HARQ까지 꺼서 상향 손실을 RLC만 메워야 함 → NT-17 수정 뒤 재시험", ph="n8",
                        brief="상향 결함(NT-17)으로 RLF"))
@@ -6938,7 +6962,7 @@ if c3c and c3c.get("attach_ok") == "1":
                        "\n(NOTE) 상향 HARQ 결함(NT-17)은 코드에 그대로: 상향으로 가는 STATUS·SRB1이 사라져도 이번 실행에서는 RLC 재전송이 최대치 전에 메움", ph="n8",
                        brief="n8f 연결 유지"))
         if n8r_: rows18.append(crow("–", "참고: 피드백 켠 같은 시험 (n8r)", f"버린 PDU {n8r_.get('drops')}개, 손실 {n8r_.get('lost_pct')}%, 순서 뒤바뀜 {n8r_.get('out_of_order')}", "gnb_ntn.conf", "–", ph="n8", brief="피드백 켠 대조 (참고)"))
-        if rlcmax: rows18.append(crow("–", "참고: n3c 부하 시험", f"RLC 최대 재전송 {rlcmax}회 → RLF (원인 NT-17: UL MCS 과상승, RLC 위임과 별개)", "–", "–", ph="n3", brief="n3c RLF는 NT-17 결함 (참고)"))
+        if rlcmax: rows18.append(crow("–", "참고: n3c 부하 시험", f"RLC 최대 재전송 {rlcmax}회 → RLF ({chain_txt(ch3).split(' · ')[0]}, 원인 NT-17: UL MCS 과상승, RLC 위임과 별개)", "–", "–", ph="n3", brief="n3c RLF는 NT-17 결함 (참고)"))
         res18 = ("Pass" if ok18 else ("Partial" if dl_ok else "Fail")) if drp else "확인 필요"
         put(18, res18, {"Pass": "KEEP", "Fail": "MODIFY"}.get(res18, ""), rows18, f"{RUN}: n8_result.csv (n8f), ue_n8f.log",
             "NT-17(상향 HARQ) 수정 뒤 n8f 재시험" if res18 == "Partial" else "")
@@ -6952,7 +6976,7 @@ if c3c and c3c.get("attach_ok") == "1":
                   crow("△", "피드백 끈 구성에서의 복구 (n8f)", "미시험 (n8f 없음: run n8, N8F=1, 피드백 끈 사본 필요)", "gnb_ntn_noharq.conf + 같은 버림",
                        "피드백을 끈 실제 운용 구성에서도 손실 1% 미만, RLF 없음"
                        "\n(NOTE) RLC STATUS가 실리는 상향에 NT-17 결함(UL MCS 과상승)이 있어 n8r 결과만으로는 단정할 수 없음", ph="n8", brief="피드백 끈 구성 미시험")]
-        if rlcmax: rows18.append(crow("–", "참고: n3c 부하 시험", f"RLC 최대 재전송 {rlcmax}회 → RLF (손실 주입 시험이 아니라 NT-17 결함의 결과)", "–", "–", ph="n3", brief="n3c RLF는 NT-17 결함 (참고)"))
+        if rlcmax: rows18.append(crow("–", "참고: n3c 부하 시험", f"RLC 최대 재전송 {rlcmax}회 → RLF ({chain_txt(ch3).split(' · ')[0]}, 손실 주입 시험이 아니라 NT-17 결함의 결과)", "–", "–", ph="n3", brief="n3c RLF는 NT-17 결함 (참고)"))
         put(18, "Partial" if okr else "Fail", "KEEP" if okr else "MODIFY", rows18, f"{RUN}: n8_result.csv (n8r), ue_n3c.log", "n8f(피드백 끔 + PDU 버림)로 실제 운용 구성 확인")
     elif rlcmax:   # 손실 주입 시험(n8f·n8r)이 없고 n3c가 NT-17 결함으로 끊김 → 사전조건(NT-17 통과) 미충족
         rows18 = [crow("–", "선행 항목", "NT-17 Fail: n3c 부하에서 UL MCS 과상승으로 연결이 끊겨 RLC 위임 자체를 볼 수 없음", "–", "선행 항목이 통과해야 시험 가능",
