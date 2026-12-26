@@ -1186,6 +1186,75 @@ def job_stop(jid, hard=False):
     return ''
 
 
+def _prog_segments(d):
+    """실행 폴더의 progress.log → [(키 '상태:회차', 시작 시각)] (스크립트의 progress가 단계가 바뀔 때마다 남김)"""
+    out = []
+    try:
+        for l in open(os.path.join(d, 'progress.log'), errors='replace'):
+            f = l.rstrip('\n').split('\t')
+            if len(f) >= 2 and re.match(r'^\d+(\.\d+)?$', f[0]):
+                k = f'{f[1]}:{f[2] if len(f) > 2 else ""}'
+                if not out or out[-1][0] != k:
+                    out.append((k, float(f[0])))
+    except OSError:
+        pass
+    return out
+
+
+def run_eta(d, root, pre, pr, now=None, keep=8):
+    """예상 종료: 같은 그룹의 지난 실행(끝까지 간 것, 최근 keep개)에서 단계별 소요 시간 중앙값 → 남은 단계의 합
+    회차 안의 진행(메모 'n/N회차')이 있으면 그 회차는 지금까지의 속도로 남은 회차를 셈 (BL b2·b3)
+    → dict(eta 종료 예상 시각, left 남은 초, base 기준 실행 수, missing 기록이 없는 단계) 또는 None"""
+    now = now or time.time()
+    hist = {}
+    past = sorted((x for x in glob.glob(os.path.join(root, pre + '*')) if os.path.isdir(x) and os.path.realpath(x) != os.path.realpath(d)),
+                  key=os.path.getmtime, reverse=True)
+    base = 0
+    for x in past:
+        seg = _prog_segments(x)
+        if not seg or seg[-1][0] != 'done:':
+            continue
+        for (k, t0), (_, t1) in zip(seg, seg[1:]):
+            hist.setdefault(k, []).append(t1 - t0)
+        base += 1
+        if base >= keep:
+            break
+    if not base:
+        return None
+    med = lambda v: sorted(v)[len(v) // 2]
+    H = {k: med(v) for k, v in hist.items()}
+    seg = _prog_segments(d)
+    st, ph = pr.get('state', ''), pr.get('phase', '')
+    if st in ('done', 'failed', 'stopped') or not seg:
+        return None
+    cur_k, cur_t0 = seg[-1]
+    el = now - cur_t0
+    m = re.search(r'(\d+)/(\d+)회차', pr.get('note') or '')
+    if m and int(m.group(1)) > 1:   # 회차 진행: 지금까지 회차 평균 × 남은 회차
+        n, N = int(m.group(1)), int(m.group(2))
+        left = el / (n - 1) * (N - n + 1)
+    else:
+        left = max(0, H.get(cur_k, 0) - el) if cur_k in H else None
+    missing = [] if left is not None else [cur_k]
+    left = left or 0
+    phases = (pr.get('phases') or '').split()
+    done = set((pr.get('done') or '').split())
+    todo = []
+    if st == 'running' and ph:
+        todo.append(f'analyzing:{ph}')
+    for p_ in phases:
+        if p_ not in done and p_ != ph:
+            todo += [f'running:{p_}', f'analyzing:{p_}']
+    if st != 'post':
+        todo.append('post:')
+    for k in todo:
+        if k in H:
+            left += H[k]
+        elif not k.startswith('analyzing:'):   # 중간 분석은 끈 실행도 있어 없으면 0으로 봄
+            missing.append(k)
+    return dict(eta=int(now + left), left=int(left), base=base, missing=missing)
+
+
 def job_progress(jid):
     """run 작업의 결과 디렉터리 (작업 시작 뒤 만들어진 <prefix>*) → progress.json, CSV 끝부분, 중간 대시보드 유무"""
     j = job_load(jid)
@@ -1213,7 +1282,11 @@ def job_progress(jid):
         L = open(f, errors='replace').read().splitlines()
         if L:
             csvs.append(dict(name=os.path.basename(f), header=L[0].split(','), rows=[x.split(',') for x in L[1:][-40:]], total=len(L) - 1))
-    return dict(job=j, run=os.path.basename(d), run_dir=d, progress=pr, csv=csvs, dash=bool(glob.glob(os.path.join(d, '*_dash.json'))))
+    try:
+        eta = run_eta(d, root, pre, pr)
+    except Exception:
+        eta = None
+    return dict(job=j, run=os.path.basename(d), run_dir=d, progress=pr, csv=csvs, dash=bool(glob.glob(os.path.join(d, '*_dash.json'))), eta=eta)
 
 
 def job_log(jid, off, maxb=262144):

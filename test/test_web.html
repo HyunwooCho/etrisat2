@@ -1146,6 +1146,14 @@ async function livePoll(I, job) {
   });
   if ((r.job || {}).state === "running") LIVE.t = setTimeout(() => livePoll(I, job), 3000);
 }
+function etaTxt(e, short) {   // 예상 종료 (서버의 run_eta: 지난 실행들의 단계별 소요 시간 중앙값)
+  if (!e) return short ? "" : "예상 종료: 지난 실행 기록 없음 (이번 실행이 끝나면 다음부터 나옴)";
+  const t = new Date(e.eta * 1000), hm = `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`;
+  const day = t.toDateString() !== new Date().toDateString() ? `${t.getMonth() + 1}/${t.getDate()} ` : "";
+  const more = e.missing && e.missing.length ? " 이상" : "";
+  if (short) return `· ${day}${hm}${more} 끝 예상`;
+  return `예상 종료 ${day}${hm}${more} (약 ${dur(e.left)} 남음${more ? `, 기록 없는 단계 ${e.missing.map(k => k.replace(/^running:/, "").replace(/:$/, "") || "준비").join("·")}는 뺌` : ""}, 지난 실행 ${e.base}개 기준)`;
+}
 function liveHtml(I, job, r) {
   const N = (job.env || {}).CYCLES, fixN = t => N ? String(t).replace(/\((\d+)회까지\)/, `(${N}회까지)`).replace(/~(\d+)회차/, `~${N}회차`) : t;   // 이번 실행에서 바꾼 회차 수
   const P = r.progress || {}, phs = (P.phases || "").split(" ").filter(Boolean), done = new Set((P.done || "").split(" ").filter(Boolean));
@@ -1172,7 +1180,7 @@ function liveHtml(I, job, r) {
   }
   const v = cur ? cur.variants : [];
   return `<div class="row" style="justify-content:space-between"><h2>시험 실행 중 · ${esc(I.title)} <span class="fl mono">${esc(r.run || "")}</span></h2>
-      <span class="row"><span class="st ${P.state === "analyzing" || P.state === "post" ? "warn" : "info"} big">${esc(stl)}</span><span class="fl">${esc(dur(el))} 경과</span></span></div>
+      <span class="row"><span class="st ${P.state === "analyzing" || P.state === "post" ? "warn" : "info"} big">${esc(stl)}</span><span class="fl">${esc(dur(el))} 경과</span><span class="fl" title="같은 그룹의 지난 실행(끝까지 간 것)에서 단계별 소요 시간의 중앙값으로 계산. 회차 수 등 설정이 다르면 어긋날 수 있음">${esc(etaTxt(r.eta))}</span></span></div>
     <div class="stepper">${steps || '<span class="fl">결과 디렉터리 준비 중</span>'}</div>
     ${P.state === "analyzing" ? `<p class="anote">${esc(P.phase)} 회차가 끝나 gNB·UE가 멈춘 상태에서 기록을 변환·판정하는 중 — 다음 회차는 이 분석이 끝난 뒤 시작 (측정과 겹치지 않음)</p>` : ""}
     ${P.state === "post" ? `<p class="anote">모든 회차 끝 — 남은 기록 변환, 관측 정리, 판정 중</p>` : ""}
@@ -1254,8 +1262,8 @@ function diagram(v, net, only, sibs) {   // net: 실행 중일 때 서버가 준
       const L = mine ? (net.ue || []).find(x => x.conf && x.conf === base(u.conf) && capOK(x, u)) : null;
       const ex = L ? null : exitOf("ue", base(u.conf), u);
       const cut = t => t.length > 40 ? t.slice(0, 39) + "…" : t;
-      if (L) {   // 연결됨: netns 주소·rfsim 서버·TUN(UE IP)·iperf 포트를 초록 칩으로
-        const c1 = [...(L.ns ? [`${L.ns}${L.ns_ip ? " " + L.ns_ip : ""}`] : []), `→ ${L.rfsim}`], c2 = [L.tun ? `TUN ${L.tun}` : { t: "TUN 아직 없음", off: true }, ...(L.iperf ? [`iperf :${L.iperf.split(":").pop()}`] : [])];
+      if (L) {   // 연결됨: netns 주소·rfsim 서버(gNB 쪽에 있고 UE가 접속하므로 ← 왼쪽의 gNB를 가리킴)·TUN(UE IP)·iperf·T 포트를 초록 칩으로
+        const c1 = [...(L.ns ? [`${L.ns}${L.ns_ip ? " " + L.ns_ip : ""}`] : []), `← ${L.rfsim}`], c2 = [L.tun ? `TUN ${L.tun}` : { t: "TUN 아직 없음", off: true }, ...(L.iperf ? [`iperf :${L.iperf.split(":").pop()}`] : []), ...(L.t_port ? [`T :${L.t_port}`] : [])];
         s += chips(uX + 12, y + 80, c1) + chips(uX + 12, y + 97, c2) + `<title>${esc(c1.join(" ") + "\n" + c2.map(x => x.t || x).join(" · "))}</title>`;
       } else s += T(uX + 12, y + 80, cut(offTxt(ex, "UE")), ex && ex.abnormal ? "mm bad" : "mm") + `<title>${esc(offTxt(ex, "UE"))}</title>`;
       s += ''
@@ -1369,7 +1377,7 @@ async function progressPoll(j) {
   const P = r.progress || {}, phs = (P.phases || "").split(" ").filter(Boolean), done = new Set((P.done || "").split(" ").filter(Boolean));
   const stl = { running: "실행 중", analyzing: "중간 분석 중", post: "후처리 (변환·판정·묶음)", done: "끝", failed: "실패", stopped: "중지됨" }[P.state] || P.state || "";
   el.innerHTML = `<b class="mono">${esc(r.run)}</b>` + phs.map(p => `<span class="pc ${done.has(p) ? "done" : p === P.phase ? (P.state === "analyzing" ? "ana" : "cur") : ""}">${done.has(p) ? "✓ " : ""}${esc(p)}</span>`).join("")
-    + `<span>${esc(stl)}${P.note ? " · " + esc(P.note) : ""}</span><span class="grow"></span>`
+    + `<span>${esc(stl)}${P.note ? " · " + esc(P.note) : ""} <span class="fl">${esc(etaTxt(r.eta, true))}</span></span><span class="grow"></span>`
     + (r.dash ? `<a class="btn sm pri" target="_blank" rel="noopener" href="/dashboard?data=${encodeURIComponent(`/api/runs/${j.group}/${r.run}/dash.json`)}&name=${encodeURIComponent(r.run)}">${P.state === "done" ? "대시보드" : "중간 결과 대시보드"}</a>` : "")
     + `<button class="btn sm" id="dock-view">${D.view === "log" ? `진행 표 (CSV ${r.csv.length})` : "로그"}</button>`;
   $("#dock-view").onclick = () => { D.view = D.view === "log" ? "csv" : "log"; dockView(); progressPoll(j); };

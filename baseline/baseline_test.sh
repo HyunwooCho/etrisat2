@@ -168,6 +168,8 @@ progress() {  # progress <state> [회차] [메모]
   local note=${3:-}; note=${note//\\/\\\\}; note=${note//\"/\\\"}
   printf '{"state":"%s","phase":"%s","phases":"%s","done":"%s","note":"%s","t":%s}\n' \
     "$1" "${2:-}" "$PROGRESS_PHASES" "${PROGRESS_DONE# }" "${note:0:300}" "$(date +%s)" >"$RUN_DIR/.progress.tmp" && mv -f "$RUN_DIR/.progress.tmp" "$RUN_DIR/progress.json"
+  # 단계가 바뀔 때마다 시각을 남김 (웹이 지난 실행들의 단계별 소요 시간으로 예상 종료 시각을 계산)
+  if [[ "$1 ${2:-}" != "${_PROG_KEY:-}" ]]; then _PROG_KEY="$1 ${2:-}"; printf '%s\t%s\t%s\n' "$(date +%s)" "$1" "${2:-}" >>"$RUN_DIR/progress.log"; fi
 }
 phase_analysis() {  # phase_analysis <회차> — 회차 사이(gNB·UE 정지 상태)에 지금까지의 기록만 변환하고 중간 판정. 시험 트래픽과 겹치지 않음
   (( PHASE_ANALYSIS )) || return 0
