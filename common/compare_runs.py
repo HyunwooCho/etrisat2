@@ -24,7 +24,7 @@ MARKS = '✓✗△–'
 RANK = {'✓': 0, '–': 1, '△': 2, '✗': 3}
 SUSPECT = re.compile(r'\?|측정 (?:무효|없음)|확인 불가|기록 없음|로그 없음|결과 없음|찾지 못함|못 찾|읽지 못|\bNA\b|N/A|없음 \(|해당 로그 없음')
 # 결과가 아니라 실행마다 달라지는 설정 값 (비교에서 뺌)
-ENV_SKIP = re.compile(r'^(date|oai|oai_desc|oai_tag|oai_dirty|tshark|src_hooks|bin_hooks)$|_hooks$|_sha256$|^oai_diff_sha$|^suite_|^cn_')
+ENV_SKIP = re.compile(r'^(date|oai|oai_desc|oai_tag|oai_dirty|tshark|src_hooks|bin_hooks)$|_hooks$|_sha256$|^oai_diff_sha$|^suite_|^cn_|^_')
 NUM = re.compile(r'-?\d+(?:\.\d+)?')
 # 간헐적 행 (메모가 들어가기 전에 만든 판정표용): (TC, 행 이름 앞부분) → 근거
 INTERMITTENT = {
@@ -44,6 +44,9 @@ def load(p):
         for l in open(os.path.join(d, 'run.env'), errors='replace'):
             if '=' in l:
                 k, v = l.rstrip('\n').split('=', 1)
+                if k == 'cn_event':   # 여러 줄 (회차마다 하나)
+                    env.setdefault('_cn_events', []).append(v)
+                    continue
                 env[k] = v.strip('\'"').replace('\\ ', ' ')
     hooks = ''
     if os.path.exists(os.path.join(d, 'hooks_count.txt')):
@@ -182,6 +185,10 @@ def compare(ra, rb, verbose=False):
         cd = [f"{k[3:]} {ca.get(k, '(없음)').split()[-1]} → {cb.get(k, '(없음)').split()[-1]}" for k in sorted(set(ca) | set(cb)) if ca.get(k) != cb.get(k)]
         warn.append('코어망 이미지가 다름 (docker pull?): ' + ', '.join(cd))
     for r, e in ((ra, ea), (rb, eb)):
+        if e.get('_cn_events'):
+            warn.append(f"{r['name']}: 시험 중 코어망 이상 {len(e['_cn_events'])}회 (자동 복구·재시작) — "
+                        + '; '.join(x.split(' rc=')[0] + ' ' + x.split(' ', 2)[-1][:60] for x in e['_cn_events'][:3])
+                        + " → 그 회차 전후의 접속 실패는 OAI 탓이 아닐 수 있음")
         if e.get('cn_error'):
             L.append(f"_{r['name']}: 코어망 이미지 기록 실패 ({e['cn_error']})_\n")
     if envd:

@@ -520,9 +520,18 @@ PY
 }
 
 CYC_PFX=c; CYC_CSV=cycles.csv; DATA_CSV=data.csv; FORCE_DATA=0   # b3는 s01…, cycles_sec.csv·data_sec.csv, 매 회차 데이터
+cn_guard() {  # cn_guard <위치> — 코어망 컨테이너가 모두 살아 있는지 확인, 죽은 것은 compose up으로 살리고 run.env에 cn_event로 남김 (common/cn_check.sh)
+  local out rc
+  out=$(bash "${SCRIPT_DIR%/*}/common/cn_check.sh" "${AMF_CONTAINER:-oai-amf}" --fix "$(cn5g_compose_file)" --state "$RUN_DIR/.cn_state" 2>&1); rc=$?
+  [[ $rc == 0 && $out == 정상* ]] && return 0
+  while IFS= read -r l; do log "[코어망] $1 전: $l"; done <<<"$out"
+  echo "cn_event=$1 rc=$rc $(tr '\n' ' ' <<<"$out" | cut -c1-300)" >>"$RUN_DIR/run.env"
+  (( rc < 2 )) || die "코어망 이상, 자동 복구 실패 ($1 전): sudo $0 cn5g status 로 확인"
+}
 run_cycle() {  # run_cycle <n> [UE 추가 옵션]
   local n=$1 tag uelog upid rpid="" t0 t_ip="" ip="" ok=0 rel=0
   tag=$(printf '%s%02d' "$CYC_PFX" "$n"); uelog=$RUN_DIR/ue_$tag.log
+  cn_guard "$tag"
   local add0 rm0 gl0
   gl0=$(wc -l <"$GNB_LOG" 2>/dev/null || echo 0)
   add0=$(cnt "$GNB_LOG" "Adding new UE context"); rm0=$(cnt "$GNB_LOG" "Remove UE context")

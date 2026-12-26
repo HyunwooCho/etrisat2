@@ -243,6 +243,14 @@ cn5g_ready() {  # AMF 실행 중, mysql·DN healthy → 0
     [[ $st == healthy || $st == running ]] || return 1
   done
 }
+cn_guard() {  # cn_guard <위치> — 코어망 컨테이너가 모두 살아 있는지 확인, 죽은 것은 compose up으로 살리고 run.env에 cn_event로 남김 (common/cn_check.sh)
+  local out rc
+  out=$(bash "${SCRIPT_DIR%/*}/common/cn_check.sh" "${AMF_CONTAINER:-oai-amf}" --fix "$(cn5g_compose_file)" --state "$RUN_DIR/.cn_state" 2>&1); rc=$?
+  [[ $rc == 0 && $out == 정상* ]] && return 0
+  while IFS= read -r l; do log "[코어망] $1 전: $l"; done <<<"$out"
+  echo "cn_event=$1 rc=$rc $(tr '\n' ' ' <<<"$out" | cut -c1-300)" >>"$RUN_DIR/run.env"
+  (( rc < 2 )) || die "코어망 이상, 자동 복구 실패 ($1 전): sudo $0 cn5g status 로 확인"
+}
 cmd_cn5g() {  # cn5g up|down|status|restart|init
   local act=${1:-status} f t
   if [[ $act == init ]]; then

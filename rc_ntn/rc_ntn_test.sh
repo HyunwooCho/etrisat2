@@ -444,6 +444,7 @@ cmd_run() {
   [[ " ${phases[*]} " == *" r3 "* ]] && ns_up rn_u2 235 rn2
   for p in "${phases[@]}"; do
     CUR_PHASE=$p; progress running "$p"
+    cn_guard "$p"
     "phase_$p"
     PROGRESS_DONE+=" $p"
     [[ $p != "${phases[-1]}" ]] && phase_analysis "$p"

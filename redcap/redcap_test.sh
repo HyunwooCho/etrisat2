@@ -911,6 +911,14 @@ cn5g_copy() {  # cn5g_copy <대상 디렉터리> — CN5G_DIR의 compose와 그�
     mkdir -p "$dst/$(dirname "$src")"; cp -a "$CN5G_DIR/$src" "$dst/$src"
   done < <(grep -oE '^[[:space:]]*-[[:space:]]*\./[^:]+' "$cn" | sed -E 's/^[[:space:]]*-[[:space:]]*\.\///' | sort -u)
 }
+cn_guard() {  # cn_guard <위치> — 코어망 컨테이너가 모두 살아 있는지 확인, 죽은 것은 compose up으로 살리고 run.env에 cn_event로 남김 (common/cn_check.sh)
+  local out rc
+  out=$(bash "${SCRIPT_DIR%/*}/common/cn_check.sh" "${AMF_CONTAINER:-oai-amf}" --fix "$(cn5g_compose_file)" --state "$RUN_DIR/.cn_state" 2>&1); rc=$?
+  [[ $rc == 0 && $out == 정상* ]] && return 0
+  while IFS= read -r l; do log "[코어망] $1 전: $l"; done <<<"$out"
+  echo "cn_event=$1 rc=$rc $(tr '\n' ' ' <<<"$out" | cut -c1-300)" >>"$RUN_DIR/run.env"
+  (( rc < 2 )) || die "코어망 이상, 자동 복구 실패 ($1 전): sudo $0 cn5g status 로 확인"
+}
 cn5g_compose_file() {  # 쓸 compose 파일: 스크립트 옆 cn5g/ → 스크립트 상위의 공용 cn5g/ (예: ~/etrisat2/cn5g) → CN5G_DIR/CN5G_COMPOSE
   if [[ -n ${CN5G_FILE:-} ]]; then echo "$CN5G_FILE"
   elif [[ -f $SCRIPT_DIR/cn5g/docker-compose.yaml ]]; then echo "$SCRIPT_DIR/cn5g/docker-compose.yaml"
@@ -1033,7 +1041,7 @@ cmd_run() {
   fi
   PROGRESS_PHASES=$phases
   for p in $phases; do
-    progress running "$p"; "phase_$p"; PROGRESS_DONE+=" $p"
+    progress running "$p"; cn_guard "$p"; "phase_$p"; PROGRESS_DONE+=" $p"
     [[ $p == "${phases##* }" ]] || phase_analysis "$p"   # 마지막 회차 뒤는 아래 후처리가 같은 일을 함
   done
   log "회차 종료"
