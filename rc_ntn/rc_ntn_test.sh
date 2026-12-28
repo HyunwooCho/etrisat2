@@ -482,10 +482,16 @@ check_body() {
   local gh=$1 f k
   echo "== OAI"; git -C "$OAI_DIR" log -1 --oneline 2>&1
   echo "태그: $(git -C "$OAI_DIR" describe --tags --always 2>/dev/null || echo -)  ($OAI_DIR)"
-  local stl
-  stl=$(pgrep -af "$BUILD_DIR/nr-(soft|uesoft)modem" 2>/dev/null)   # 다른 시험이 남긴 OAI 프로세스 (run은 이것이 있으면 멈춤)
-  [[ -n $stl ]] && echo "MISSING  남은 OAI 프로세스 $(wc -l <<<"$stl")개 (다른 시험이 정리하지 못하고 남김) → 웹 화면 환경 탭 [모두 정리], 또는 sudo pkill -f nr-uesoftmodem; sudo pkill -f nr-softmodem" \
-    || echo "OK  남은 OAI 프로세스 없음"
+  local stl pids   # 다른 시험이 남긴 OAI 프로세스 (run은 이것이 있으면 멈춤). OAI가 fork한 자식(T tracer 등)은 개수에서 제외
+  pids=$(pgrep -f "$BUILD_DIR/nr-(soft|uesoft)modem" 2>/dev/null | paste -sd,)
+  [[ -n $pids ]] && stl=$(ps -o pid=,ppid=,etime=,args= -p "$pids" 2>/dev/null | awk -v L=",$pids," 'index(L, "," $2 ",") == 0 {
+    p = $1; e = $3; sub(/-/, "일 ", e); $1 = $2 = $3 = ""; sub(/^ +/, ""); printf "    PID %-8s 경과 %-12s %s\n", p, e, substr($0, 1, 160) }')
+  if [[ -n $stl ]]; then
+    echo "MISSING  남은 OAI 프로세스 $(wc -l <<<"$stl")개 (다른 시험이 정리하지 못하고 남김) → 웹 화면 환경 탭 [모두 정리], 또는 sudo pkill -f nr-uesoftmodem; sudo pkill -f nr-softmodem"
+    echo "$stl"
+  else
+    echo "OK  남은 OAI 프로세스 없음"
+  fi
   echo "수정 파일 수: $(git -C "$OAI_DIR" status --porcelain --untracked-files=no 2>/dev/null | wc -l)"
   for f in nr-softmodem nr-uesoftmodem; do [[ -x $BUILD_DIR/$f ]] && echo "OK  $BUILD_DIR/$f" || echo "MISSING  $BUILD_DIR/$f"; done
   for k in --time-sync-I --ntn-initial-time-drift --initial-fo --cont-fo-comp; do
