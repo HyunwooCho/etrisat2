@@ -168,8 +168,9 @@ KOFFSET_SWEEP=${KOFFSET_SWEEP:-"$(seq -s ' ' 10 20) 40"}  # n7 (모든 접속이
 N7_TIME=${N7_TIME:-10}                       # n7 값마다 UDP UL·DL 시간 (grant 표본)
 UE_SIB1_WAIT=${UE_SIB1_WAIT:-10}             # UE 동기(UE synchronized!) 뒤 이 시간(wall s) 안에 SIB1이 없으면 UE 정지로 보고 다시 띄움
 UE_STUCK_RETRY=${UE_STUCK_RETRY:-3}          # 그 재기동 최대 횟수 (회차마다). 재기동한 회차는 cycles.csv 비고에 ue_retry=N
-N7_ATTACH_TIMEOUT=${N7_ATTACH_TIMEOUT:-90}  # Koffset 사본(n7 전부, n4의 기본 외 값)의 UE 접속 최대 대기 시간 (wall s).
-                                             #   OAI UE는 RA가 실패하면 다시 시도하지 않음(nt_20261111 실측) → 위성이 올라오기를 기다려도 붙지 않아 90 s로 충분
+N7_ATTACH_TIMEOUT=${N7_ATTACH_TIMEOUT:-30}  # Koffset 사본(n7 전부, n4의 기본 외 값)의 UE 접속 최대 대기 시간 (wall s).
+                                             #   OAI UE는 RA가 실패하면 다시 시도하지 않음(nt_20261111 실측) → 오래 기다려도 붙지 않음.
+                                             #   붙는 값은 w35~w49 모두 4.1 s 안(전체 회차 최대 7.1 s) → 30 s. 2026.w49까지의 비교 실행은 90
 N2_CYCLES=${N2_CYCLES:-10}
 N2_DEBUG_CYCLES=${N2_DEBUG_CYCLES:-2}        # 앞 N회 MAC debug (DCI k·Koffset, TA 명령). 0이면 안 함
 N2_DATA_CYCLES=${N2_DATA_CYCLES-"1"}        # iperf UDP를 할 회차 (ping은 매 회차)
@@ -3417,12 +3418,25 @@ KOFF_RULE = [
     dict(title="Koffset과 접속 조건", lines=[
         "UE는 RTT만큼 상향을 미리 당겨 보내므로 상향 시점에 Koffset을 더함: PUSCH = DCI 슬롯 + k2 + Koffset, HARQ-ACK = PDSCH 슬롯 + k1 + Koffset, Msg3 = RAR 슬롯 + k2 + Δ + Koffset (정확히는 2^μ · Koffset, 15 kHz면 μ = 0, TS 38.213)",
         "접속 조건: Msg3는 (k2 + Δ + Koffset) 슬롯 ≥ RTT, 그 뒤 PUSCH(RRCSetupComplete 등)는 (k2 + Koffset) 슬롯 ≥ RTT (15 kHz에서 1 slot = 1 ms)",
-        "rfsim은 연결마다 앙각 0°에서 시작하므로 RTT가 가장 긴 순간(18.89 ms)에 접속: k2 6이면 Msg3는 Koffset 11 이상, PUSCH는 13 이상에서 성립"]),
+        "규격 처리 시간 조건: 38.214 6.4(PUSCH 준비 시간)·5.3(PDSCH 처리 시간)은 TA 효과를 포함한 송신 시각이 DCI·PDSCH 수신 끝에서 Tproc,2·Tproc,1 뒤여야 한다고 정함. NTN에서 TA ≈ RTT이므로 Msg3는 (k2 + Δ + Koffset) 슬롯 − RTT ≥ Tproc,2, PUSCH는 (k2 + Koffset) 슬롯 − RTT ≥ Tproc,2, HARQ-ACK은 (k1 + Koffset) 슬롯 − RTT ≥ Tproc,1 (처리 능력 1·15 kHz: Tproc,2 = N2 10 + d2,1 1 = 11심볼 0.79 ms, Tproc,1 = N1 13심볼 0.93 ms). 규격에 적힌 숫자가 아니라 이 셀의 k·RTT에 적용한 하한",
+        "UE 조건: D − TA ≥ 약 1슬롯. D = UE가 상향 샘플을 먼저 만들기 시작하는 슬롯 수 = rx2tx + Koffset (TA가 아니라 Koffset으로 정하는 결함, UE 결함 ②). rfsim은 연결마다 앙각 0°(RTT 18.89 ms)에서 시작",
+        "판정: 두 조건을 모두 만족하는 Koffset은 접속해야 함(실패 ✗). 규격 처리 시간 조건으로는 가능하나 UE 조건 밖에서 실패 = ◆ UE 결함. 규격상 불가에서 실패 = '–'. 경계 밖인데 접속 = '–'(근거 아님)"]),
     dict(title="SI 기동 순서 오류", lines=[
         "gNB가 기동 직후 첫 SI를 첫 SIB1보다 먼저 보내면 gNB_scheduler_bch.c가 SI PDCCH 구조를 비어 있는 CORESET#0 설정으로 캐시",
         "그 뒤 gNB를 재기동할 때까지 UE가 SI(SIB2·SIB19)를 받지 못해 RA를 시작하지 못함",
         "Koffset 값에 따라 기동 타이밍이 달라져 재현 여부가 갈림 (일의 자리 6~9에서 재현)"])]
-OAI_RX_TO_TX = 3   # OAI UE NR_UE_CAPABILITY_SLOT_RX_TO_TX (common/utils/nr/nr_common.h). NTN이면 송신 앞당김 = 3 + (Koffset << μ) 슬롯 (nr_ntn_l1.c)
+OAI_RX_TO_TX = 3   # UE가 상향 샘플을 먼저 만들기 시작하는 슬롯 수(D)의 기본값: ~w37 NR_UE_CAPABILITY_SLOT_RX_TO_TX (nr_common.h), w49~ --ue-capability-rx2tx 기본값. NTN이면 rx2tx + (Koffset << μ) 슬롯 (nr_ntn_l1.c:152)
+_m_rx = re.search(r"--ue-capability-rx2tx[= ]+(\d+)", f"{env.get('UE_OPTS', '')} {env.get('UE_EXTRA', '')}")
+RX2TX = int(_m_rx.group(1)) if _m_rx else OAI_RX_TO_TX   # 이 실행의 값 (UE 옵션으로 늘린 확인 실험이면 그 값)
+UE_RA = 1.0   # UE가 받은 슬롯을 다 읽은 뒤 처리하므로 쓰는 위치가 받은 슬롯 끝 뒤여야 함 (w49 실측: 여유 +0.18 실패, +1.18 접속)
+_LW = {}
+def late_writes(tag):
+    """UE 로그의 'late write … already sent, dropped' 횟수 (w49~ 송신 링이 이미 보낸 시각의 쓰기를 버린 것). 로그 없으면 None"""
+    if tag in _LW: return _LW[tag]
+    f = open_log(f"ue_{tag}"); n = None
+    if f:
+        with f: n = sum(1 for l in f if "late write at" in l)
+    _LW[tag] = n; return n
 SPEED = {r["gnb"]: num(r["speed_x"]) for r in spd}
 _UETX = {}; _GRA = {}
 def open_log(name):
@@ -3515,27 +3529,31 @@ def uetx(tag, gnb=None):
         r["gnb_stall"] = bool(fs and end and r["sib_t"] and end - fs[-1] > 30 and fs[-1] < r["sib_t"] + 15)
     _UETX[tag] = r; return r
 def ue_lead(ux, ag_):
-    """(OAI UE 송신 앞당김 슬롯, TA 슬롯). TA 슬롯은 UE 로그의 NTN TA ÷ 슬롯 샘플 수(TA 올리기 간격), 없으면 접속 시점 RTT"""
+    """(D: UE가 상향 샘플을 먼저 만들기 시작하는 슬롯 수, TA 슬롯). TA 슬롯은 UE 로그의 NTN TA ÷ 슬롯 샘플 수(TA 올리기 간격), 없으면 접속 시점 RTT"""
     if not ux or ux.get("K") is None: return None, None
-    lead = OAI_RX_TO_TX + (ux["K"] << MU)
+    lead = RX2TX + (ux["K"] << MU)
     if ux.get("ta") and ux.get("step"): return lead, ux["ta"] / ux["step"]
     rtt_ = num((ag_ or {}).get("rtt_attach_ms")) or num((ag_ or {}).get("rtt_first_ms"))
     return lead, (rtt_ * (1 << MU) if rtt_ else None)
-UE_DEFECTS = dict(title="UE 쪽 결함 (OAI UE, gNB 판정과 별도로 기록)", tone="ue", lines=[
+UE_DEFECTS = dict(title="UE 쪽 결함 (gNB 판정과 별도로 기록)", tone="ue", lines=[
     dict(nest=dict(t="① SIB19 직후 송신 타임라인 전환 구간의 PRACH 기회 선택 (확인: UE·gNB 로그, OAI 코드)", c=[
-        "SIB19를 반영하면 송신 앞당김이 3 → 3 + Koffset 슬롯으로 바뀌고(nr_ntn_l1.c), TA 변수가 Koffset 슬롯에서 NTN TA로 옮겨 감",
+        "SIB19를 반영하면 D(상향 샘플을 먼저 만들기 시작하는 슬롯 수)가 3 → 3 + Koffset 슬롯으로 바뀌고(nr_ntn_l1.c), TA 변수가 Koffset 슬롯에서 NTN TA로 옮겨 감",
         "TA를 올려야 하면 writeBlockSize가 음수가 되어 그 슬롯을 비우고 한 슬롯씩 올림 (그 동안 무송신, UE 로그 'writeBlockSize is -…')",
         "UE MAC은 이 전환 구간 안의 PRACH 기회(SIB19를 받은 프레임)를 골라, 첫 PRACH가 송신되지 않음 → gNB 검출 기록 없음, RAR 창 만료",
-        "Koffset 20처럼 TA를 내리는 쪽은 무송신 메시지가 없음. 앞당김이 3 → 23 슬롯으로 뛰며 건너뛴 슬롯에 걸린 것으로 추정",
-        "수정: 새 앞당김·TA 전환이 끝난 뒤의 PRACH 기회만 고르거나, 전환이 끝날 때까지 RA 시작을 미룸"])),
-    dict(nest=dict(t="② 상향 앞당김이 왕복 지연이 아니라 Koffset에 묶임 (추정, 근거: UE·gNB 동시 정지, rfsim 배속)", c=[
-        "OAI UE는 상향을 '3 + Koffset' 슬롯 앞서 준비해 보냄. 이 값이 왕복 지연(TA, 약 19슬롯)보다 작으면 상향을 제때 보낼 수 없음",
-        "rfsim은 실제 시계에 맞춰 도는 것이 아니라 gNB와 UE가 서로 데이터를 넘겨줄 때까지 기다리며 진행함. 조금 늦으면 기다려 받아 주고(시험이 느려짐), 많이 늦으면 양쪽이 서로 기다리다 멈춤",
-        "실제 장비라면 3 + Koffset ≥ 왕복 지연이어야 동작 → 이 위성 고도에서는 Koffset 16 이상 필요. 앞당김은 왕복 지연을 기준으로 잡아야 함",
-        "멈출 때 시간 초과·오류 없이 그대로 서는 것도 결함 (RAR 창 만료·재시도 없음)"]))])
+        "Koffset 20처럼 TA를 내리는 쪽은 무송신 메시지가 없음. D가 3 → 23 슬롯으로 뛰며 건너뛴 슬롯에 걸린 것으로 추정",
+        "수정: 새 D·TA 전환이 끝난 뒤의 PRACH 기회만 고르거나, 전환이 끝날 때까지 RA 시작을 미룸"])),
+    dict(nest=dict(t="② 상향 샘플 생성 시점 결함: 상향 샘플을 먼저 만들기 시작하는 슬롯 수(D)를 TA가 아니라 Koffset으로 정함 (확인: w49 late write, --ue-capability-rx2tx 실험)", c=[
+        "UE는 상향 슬롯의 샘플을 그 슬롯보다 D = rx2tx(기본 3) + Koffset 슬롯 먼저 만들기 시작하고, TA만큼 앞당긴 위치에 씀 (nr_ntn_l1.c:152, nr-ue.c writeTimestamp). 쓰는 위치 = 받은 슬롯 + D − TA",
+        "D − TA가 약 1슬롯보다 작으면 보낼 시각이 지난 뒤에 샘플을 만듦 → 실제 장비라면 그 상향은 나가지 못함 (이 위성 고도·앙각 0°, TA 18.8슬롯에서 Koffset 17 이상 필요, 규격상 하한은 14)",
+        "w37 이하 rfsim은 늦은 샘플도 받아 줘 Koffset 12~15가 접속됨(근거 아님). w49부터 UE 송신 링(커밋 24659bc492)이 이미 보낸 시각의 쓰기를 버려('late write … dropped') PRACH가 gNB에 닿지 않고 RAR 창 만료 반복",
+        "확인 실험(2026.12.28, w49): UE_EXTRA='--ue-capability-rx2tx 6'이면 Koffset 14·15·16 모두 접속, late write 0회",
+        "수정: D(duration_rx_to_tx)를 TA 기준(ceil(TA) + 1 이상, k2 + Koffset 이하)으로 잡음"]))])
 def nt07_rows(src7):
-    """NT-07 근거 표: Koffset 스윕(n7). 접속된 회차의 슬롯 차 = k + Koffset (판정),
-    SI 기동 순서 오류로 SI를 못 받은 회차 (✗, Partial/MODIFY), Msg3 시점이 물리적으로 불가한 회차 (–, 예상된 실패), 그 밖의 실패 (△)"""
+    """NT-07 근거 표: Koffset 스윕(n7). Koffset마다 기대(접속해야 하는지)를 먼저 정하고 실측과 대조
+      규격 처리 시간 하한: (k2(+Δ)·k1 + Koffset) slot − RTT ≥ Tproc,2·Tproc,1 (38.214 6.4·5.3, TA 효과 포함, 접속 앙각의 RTT)
+      UE 경계: D − TA ≥ UE_RA, D = rx2tx + Koffset (상향 샘플을 보낼 시각 전에 만드는 조건, nr_ntn_l1.c:152)
+      접속: 두 조건을 만족하면 슬롯 차 = k + Koffset으로 ✓/✗, 아니면 '–' (늦은 상향을 rfsim이 받아 준 결과, 근거 아님)
+      실패: SI 기동 순서 오류 ✗(Partial) · 처리 시간 조건 불만족 '–' · 처리 시간 조건 만족, UE 경계 밖 ◆(UE 결함 ②) · 둘 다 만족 ✗(Fail)"""
     SIORD7 = json.loads(rd("obs/si_order.json") or "{}")
     kmin = min(cfg.get("k2_all") or [0]); D3 = (2, 3, 4, 6)[MU] if MU < 4 else 6
     per7 = int(re.sub(r"\D", "", str(si_sched.get("si_periodicity_r17") or "")) or 0)
@@ -3550,78 +3568,107 @@ def nt07_rows(src7):
         e_ = f_ * SPF + sx + ww7 - 1
         return f"{f_ % 1024}.{sx}~{(e_ // SPF) % 1024}.{e_ % SPF} 창"
     keys = lambda d: "·".join(sorted((d or {}).keys(), key=lambda x: int(x) if str(x).lstrip("-").isdigit() else 0)) or "?"
-    ok_sub, boot_sub, phys_sub, other_sub, stall_sub = [], [], [], [], []
-    boot_k, bad = [], 0
+    kmin1 = min(cfg.get("k1_set") or [kmin]); sl = 1.0 / (1 << MU)
+    n2_ = (N2_SYM.get(MU, 10) + D21) / 14 * sl; n1_ = N1_SYM.get(MU, 13) / 14 * sl   # Tproc,2·Tproc,1 (ms)
+    def spec_ok(K_, el_):   # 규격 처리 시간 조건 만족 여부와 가장 빠듯한 조건
+        rtt_ = rtt_e(el_ if el_ is not None else 0, ALT, 6377.9)
+        cs = [("Msg3", (kmin + D3 + K_) * sl - rtt_, n2_), ("PUSCH", (kmin + K_) * sl - rtt_, n2_), ("HARQ-ACK", (kmin1 + K_) * sl - rtt_, n1_)]
+        bad_ = [c for c in cs if c[1] < c[2]]
+        return (not bad_), (bad_[0] if bad_ else min(cs, key=lambda c: c[1] - c[2])), rtt_
+    def k_spec(el_=0):
+        return next((k for k in range(0, 200) if spec_ok(k, el_)[0]), None)
+    keys = lambda d: "·".join(sorted((d or {}).keys(), key=lambda x: int(x) if str(x).lstrip("-").isdigit() else 0)) or "?"
+    ok_sub, boot_sub, phys_sub, ue_sub, lag_sub, other_sub = [], [], [], [], [], []
+    boot_k, bad, ta_seen = [], 0, []
     for g, c in sorted(src7.items(), key=lambda x: x[1].get("koffset_slots") or 0):
         K_ = c.get("koffset_slots") or 0; tag_ = g.replace("gnb_", "")
         cx = next((x for x in cyc if x.get("gnb") == g), {}); ag_ = AG.get(tag_, {})
-        cfg_ = f"cellSpecificKoffset {K_}"
+        cfg_ = f"cellSpecificKoffset {K_}" + (f", rx2tx {RX2TX}" if RX2TX != OAI_RX_TO_TX else "")
+        ux = uetx(tag_, g); ld_, ts_ = ue_lead(ux, ag_); lw = late_writes(tag_); sp_ = SPEED.get(g)
+        if ts_: ta_seen.append(ts_)
+        ue_m = (ld_ - ts_) if ld_ is not None and ts_ else None
+        ue_ok = None if ue_m is None else ue_m >= UE_RA
+        ue_txt = (f"D = rx2tx {RX2TX} + Koffset {K_} = {ld_}슬롯, TA {ts_:.2f}슬롯 → D − TA {ue_m:+.2f}슬롯" if ue_m is not None else "D − TA 모름 (UE 로그에 TA 없음)")
+        lw_txt = "" if lw is None else f", late write {lw}회"
         if c.get("attach_ok") == "0":
             si_ = UESI.get(tag_, {}); o7 = SIORD7.get(g, {})
             el = num(ag_.get("elev_ra_last")); el = el if el is not None else num(ag_.get("elev_first"))
-            ekk = e_of_k(K_ + kmin + D3); ekp = e_of_k(K_ + kmin)   # Msg3(k2 + Δ + Koffset)·PUSCH(k2 + Koffset)가 RTT를 담는 최소 앙각
-            ux = uetx(tag_, g); ld_, ts_ = ue_lead(ux, ag_)
-            if ux["stall"] and ux["gnb_stall"] and ux["prach"]:
-                p0 = ux["prach"][0]; sp_ = SPEED.get(g)
-                stall_sub.append((f"Koffset {K_}: 첫 PRACH({p0['f']}.{p0['s']}) 뒤 UE·gNB 모두 정지 (UE 기록 끊김, gNB Frame.Slot 표지 끊김), RAR 창 만료·재시도 없음"
-                                  f"\nSIB19 반영 직후 TA 올리기 {ux['ramp']}슬롯 (무송신)", cfg_,
-                                  f"OAI UE의 상향 앞당김 3 + Koffset = {ld_}슬롯" + (f" < 왕복 지연 {ts_:.1f}슬롯" if ts_ else "") + " → 상향을 제때 보낼 수 없음"
-                                  f"\n(NOTE) 늦음이 너무 커서 rfsim의 gNB·UE가 서로 상대 데이터를 기다리다 함께 멈춘 것으로 추정 (rfsim 경고 없음" + (f", 배속 {sp_:g}" if sp_ else "") + ")"
-                                  "\n(NOTE) 규격상으로도 Msg3·PUSCH 시점이 RTT를 담지 못하는 값이지만, 이번 실행은 그 단계까지 가지 못함"))
-            elif str(c.get("sib19_rx")) in ("0", "") and si_.get("sib1", 0) > 0 and si_.get("si", 0) == 0 and o7.get("early"):
+            sok, (cn, cm, cneed), rtt_ = spec_ok(K_, el)
+            stl = ux["stall"] and ux["gnb_stall"] and ux["prach"]
+            stl_txt = (f"\n첫 PRACH({ux['prach'][0]['f']}.{ux['prach'][0]['s']}) 뒤 UE·gNB 모두 정지 (RAR 창 만료·재시도 없음)" + (f", 배속 {sp_:g}" if sp_ else "")) if stl else ""
+            if str(c.get("sib19_rx")) in ("0", "") and si_.get("sib1", 0) > 0 and si_.get("si", 0) == 0 and o7.get("early"):
                 boot_k.append(K_)
                 boot_sub.append((f"Koffset {K_} gNB: {si_first(o7)} → SIB1({o7.get('first_sib1')})"
                                  f"\n→ UE: SIB1 수신 {si_['sib1']}회, SI 수신 0회, 접속 실패", cfg_,
-                                 f"SIB1({o7.get('first_sib1')}) → SIB19({next_win(o7.get('first_sib1'))})"))
-            elif str(c.get("sib19_rx")) not in ("0", "") and el is not None and el < ekk:
-                phys_sub.append((f"Koffset {K_}: 앙각 {el}°에서 Msg3 시점 k2 {kmin} + Δ {D3} + Koffset {K_} = {K_ + kmin + D3} slot < RTT", cfg_,
-                                 f"앙각 {ekk:.1f}° 이상에서만 Msg3 시점 성립\n(NOTE) OAI UE는 RA 실패 뒤 재시도하지 않아 그 앙각까지 기다리지 못함"))
-            elif str(c.get("sib19_rx")) not in ("0", "") and el is not None and el < ekp:
-                phys_sub.append((f"Koffset {K_}: 앙각 {el}°에서 Msg3는 성립(k2 {kmin} + Δ {D3} + Koffset {K_} = {K_ + kmin + D3} slot)하나"
-                                 f"\nPUSCH 시점 k2 {kmin} + Koffset {K_} = {K_ + kmin} slot < RTT → RRCSetupComplete 등 PUSCH 불가", cfg_,
-                                 f"앙각 {ekp:.1f}° 이상에서만 PUSCH 시점 성립"))
+                                 f"SIB1({o7.get('first_sib1')}) → SIB19({next_win(o7.get('first_sib1'))})\n(NOTE) Koffset과 무관한 gNB 결함 (NT-01)"))
+            elif not sok:
+                phys_sub.append((f"Koffset {K_}: 앙각 {el if el is not None else '?'}°에서 {cn} 시점 여유 {cm:.2f} ms < 처리 시간 {cneed:.2f} ms (RTT {rtt_:.2f} ms)" + stl_txt, cfg_,
+                                 f"규격 처리 시간 조건 불만족 (k2 {kmin}·k1 {kmin1}, Δ {D3}): 실패가 정상" + (f"\n앙각 {e_of_k(K_ + kmin):.1f}° 이상에서만 PUSCH 시점 성립" if K_ + kmin < rtt_e(0, ALT, 6377.9) else "")))
+            elif ue_ok is False:
+                rg = RAG.get(cx.get("tag"), {})
+                ue_sub.append((f"Koffset {K_}: 접속 실패 — {ue_txt} < {UE_RA:g}{lw_txt}"
+                               + (f"\nRA {cx.get('ra_attempts')}회, RAR 창 만료 {cx.get('rar_window_fail')}회" if cx.get("ra_attempts") not in (None, "", "NA") else "")
+                               + (f", 배속 {sp_:g}" if sp_ else "") + stl_txt, cfg_,
+                               "규격 처리 시간 조건 만족 (여유 ≥ Tproc,2·Tproc,1)\n(NOTE) UE가 상향 샘플을 보낼 시각이 지난 뒤에 만듦 (UE 상향 샘플 생성 시점 결함, UE 결함 ②). "
+                               + ("w49 이후 UE 송신 링이 늦은 샘플을 버려 PRACH가 gNB에 닿지 않음" if lw else "늦은 샘플이 버려지거나 rfsim이 멈춤")))
             else:
                 rg = RAG.get(cx.get("tag"), {})
                 why = (f"UE SIB19 수신 {c.get('sib19_rx') or 0}회, SIB1 {si_.get('sib1', '?')}회, SI {si_.get('si', '?')}회" +
                        (f", RA {cx.get('ra_attempts')}회, 경합 해소 실패 {cx.get('cr_failures')}회" if str(cx.get("cr_failures", "0")) not in ("0", "", "NA") else "") +
                        (f", gNB RA 감시 시간 만료 {rg.get('cr_expired')}회" if rg.get("cr_expired") else "") +
-                       (f", 앙각 {el}° (Msg3 성립 앙각 {ekk:.1f}°)" if el is not None else ""))
-                other_sub.append((f"Koffset {K_}: 접속 실패\n{why}", cfg_, "접속 성공 (원인 확인 필요)"))
+                       (f", 앙각 {el}°" if el is not None else "") + f"\n{ue_txt}{lw_txt}")
+                other_sub.append((f"Koffset {K_}: 접속 실패\n{why}" + stl_txt, cfg_, "처리 시간 조건·UE 조건 모두 만족해 접속해야 하는 값 → 실패 (원인 확인 필요)"))
             continue
         b_ = c["dl_bad"] + c["ul_bad"]; bad += b_
         ea = num(ag_.get("elev_attach")); ab = cx.get("ue_exit", "")
-        ld_, ts_ = ue_lead(uetx(tag_, g), ag_); sp_ = SPEED.get(g)
-        lagn = (f"\n(NOTE) OAI UE가 상향을 제때 보내지 못하는 값 (앞당김 3 + Koffset = {ld_}슬롯 < 왕복 지연 {ts_:.1f}슬롯)."
-                " rfsim이 늦게 온 상향을 기다려 받아 줘서 접속됨" + (f" (그만큼 느려짐: 배속 {sp_:g})" if sp_ else "")
-                + " → 실제 장비에서도 된다는 근거 아님 (추정)") if ld_ and ts_ and ld_ < ts_ else ""
-        ok_sub.append((f"Koffset {K_}: HARQ-ACK 슬롯 차 {keys(c.get('dl_delta'))} ({c['dl_n']}건)·PUSCH 슬롯 차 {keys(c.get('ul_delta'))} ({c['ul_n']}건), 위반 {b_}"
-                       + (f"\n접속 앙각 {ea}° (RA {ag_.get('ra_n_gnb') or '?'}회)" if ea is not None else "")
-                       + (f"\n접속 뒤 UE 중단 ({ab})" if ab not in ("", "-") else ""),
-                       cfg_, f"슬롯 차 = k + Koffset ({kmin} + {K_} = {kmin + K_})" + lagn))
-    # 판정표는 Koffset 순서로 한 값에 한 행 (분류는 표지와 항목 이름으로)
+        sok, (cn, cm, cneed), rtt_ = spec_ok(K_, ea)
+        meas_ = (f"Koffset {K_}: HARQ-ACK 슬롯 차 {keys(c.get('dl_delta'))} ({c['dl_n']}건)·PUSCH 슬롯 차 {keys(c.get('ul_delta'))} ({c['ul_n']}건), 위반 {b_}"
+                 + (f"\n접속 앙각 {ea}° (RA {ag_.get('ra_n_gnb') or '?'}회)" if ea is not None else "")
+                 + (f"\n접속 뒤 UE 중단 ({ab})" if ab not in ("", "-") else ""))
+        exp_ = f"슬롯 차 = k + Koffset ({kmin} + {K_} = {kmin + K_})"
+        if sok and ue_ok is not False:
+            ok_sub.append((meas_, cfg_, exp_))
+        else:
+            why = (f"규격 처리 시간 조건 불만족: {cn} 여유 {cm:.2f} ms < Tproc {cneed:.2f} ms" if not sok else f"{ue_txt} < {UE_RA:g}") + lw_txt
+            lag_sub.append((meas_ + f"\n{why}", cfg_, exp_ + ("\n(NOTE) 위반 0이라도 이 값에서 동작한다는 근거 아님: 경계 밖인데 접속됨. "
+                                                              "w37 이하 rfsim은 늦은 상향 샘플을 받아 줌" + (f" (배속 {sp_:g})" if sp_ else "")
+                                                              + ". 실제 장비에서는 불가")))
+    # 판정표는 Koffset 순서로 한 값에 한 행
     rows_ = []; ent = []
+    ta_m = st.median(ta_seen) if ta_seen else rtt_e(0, ALT, 6377.9) * (1 << MU)
+    ks, ku = k_spec(0), math.ceil((ta_m + UE_RA - RX2TX) / (1 << MU))
+    rows_.append(crow("–", "접속해야 하는 Koffset (계산, 앙각 0°)", f"규격 처리 시간 조건으로는 {ks} 이상 · UE 조건(D − TA ≥ {UE_RA:g})으로는 {ku} 이상 · 설계 관례(RTT 올림 + 여유 {KMG})는 {math.ceil(rtt_e(0, ALT, 6377.9)) + KMG}",
+                      f"k2 {kmin}, k1 최소 {kmin1}, Δ {D3}, Tproc,2 {n2_:.2f} ms·Tproc,1 {n1_:.2f} ms, rx2tx {RX2TX}, TA {ta_m:.2f}슬롯",
+                      f"규격 처리 시간 조건(38.214 6.4·5.3): (k2 + Koffset) slot − RTT ≥ Tproc,2 (k1·Tproc,1, Msg3도). UE: D − TA ≥ {UE_RA:g}슬롯, D = 상향 샘플을 먼저 만들기 시작하는 슬롯 수 = rx2tx + Koffset (nr_ntn_l1.c:152)."
+                      f" 둘 다 만족하는 Koffset {max(ks or 0, ku)} 이상은 접속해야 함", ph="n7", brief=f"접속해야 하는 Koffset: 규격 {ks} 이상, UE {ku} 이상"))
     for subs, m_, lab in ((ok_sub, None, "Koffset 적용"), (boot_sub, "✗", "SI 기동 순서 오류로 접속 실패"),
-                          (phys_sub, "–", "상향 시점 불가 (예상된 실패)"), (stall_sub, "◆", "OAI UE·rfsim 한계로 시험 불가"),
-                          (other_sub, "△", "접속 실패 (원인 확인 필요)")):
+                          (phys_sub, "–", "처리 시간 조건 불만족 (예상된 실패)"), (ue_sub, "◆", "UE 상향 샘플 생성 시점 결함으로 접속 실패 (UE 결함 ②)"),
+                          (lag_sub, None, "경계 밖인데 접속 (근거 아님)"), (other_sub, "✗", "접속 실패 (기대: 접속)")):
         for meas_, cfgx_, exp_ in subs:
             k_ = int(re.search(r"Koffset (\d+)", meas_).group(1))
+            v_ = re.search(r"위반 (\d+)", meas_); nv = int(v_.group(1)) if v_ else 0
             mm = m_
-            if mm is None:   # 접속된 회차: 슬롯 차 위반이 있으면 ✗
-                v_ = re.search(r"위반 (\d+)", meas_); nv = int(v_.group(1)) if v_ else 0
+            if subs is ok_sub:
                 mm = "✗" if nv else "✓"
                 br = f"Koffset {k_}: 적용 정상 (슬롯 차 = k + Koffset)" if not nv else f"Koffset {k_}: 슬롯 차 위반 {nv}건"
+            elif subs is lag_sub:
+                mm = "✗" if nv else "–"
+                br = f"Koffset {k_}: 경계 밖인데 접속 (근거 아님)" if not nv else f"Koffset {k_}: 슬롯 차 위반 {nv}건"
             else:
                 br = f"Koffset {k_}: {lab}"
             meas2 = re.sub(r"^Koffset \d+( gNB)?: ?", lambda x: "gNB: " if x.group(1) else "", meas_)
             ent.append((k_, mm, f"Koffset {k_}: {lab}", meas2, cfgx_, exp_, br))
     for k_, mm, it_, meas_, cfgx_, exp_, br in sorted(ent, key=lambda x: x[0]):
         rows_.append(crow(mm, it_, meas_, cfgx_, exp_, ph="n7", brief=br))
-    res = "Fail" if bad else ("Partial" if boot_sub or other_sub else "Pass")
-    act = "MODIFY" if bad or boot_sub else "KEEP"
+    res = "Fail" if bad or other_sub else ("Partial" if boot_sub else "Pass")
+    act = "MODIFY" if bad or boot_sub or other_sub else "KEEP"
     todo = ("gNB 기동 순서 수정: 첫 SI를 첫 SIB1 뒤에 송출 (gNB_scheduler_bch.c SI PDCCH 캐시 시점), 수정 뒤 Koffset "
             + "·".join(map(str, boot_k)) + " 재시험") if boot_sub else ""
-    if stall_sub or any("실제 장비에서도 된다는 근거 아님" in x[2] for x in ok_sub):
-        todo += ("; " if todo else "") + "(UE 한계) OAI UE의 상향 앞당김이 Koffset에 묶여, 3 + Koffset이 왕복 지연보다 작은 값은 rfsim에서 멈추거나 늦은 상향을 받아 주는 덕에만 접속됨 → Koffset 하한은 앞당김을 왕복 지연 기준으로 고친 UE로 재시험"
+    if other_sub:
+        todo += ("; " if todo else "") + "규격·UE 경계를 모두 넘는 Koffset " + "·".join(re.search(r"Koffset (\d+)", x[0]).group(1) for x in other_sub) + "의 접속 실패 원인 분석"
+    if ue_sub or lag_sub:
+        todo += ("; " if todo else "") + ("(UE 결함 ②) D(상향 샘플을 먼저 만들기 시작하는 슬롯 수) = rx2tx + Koffset이 TA보다 충분히 크지 않으면 샘플이 늦게 만들어짐 → nr_ntn_l1.c:152 duration_rx_to_tx를 TA 기준으로."
+                                          f" 확인 실험: UE_EXTRA='--ue-capability-rx2tx N' (N ≥ TA + {UE_RA:g} − Koffset)로 같은 Koffset을 다시 돌려 접속·late write 0 확인")
     return rows_, res, act, todo
 def nt14_rows(spd, EV, errs_other, errs_ue):
     """NT-14 근거 표: 회차별로 SFN 롤오버 횟수와 롤오버를 낀 구간의 HARQ 오류, MAC debug 회차의 슬롯 차 위반.
@@ -3827,6 +3874,7 @@ def timing_svg():
             '<path d="M0,0 L10,5 L0,10 z" style="fill:var(--accent)"/></marker></defs>' + body + '</svg>')
 N2_SYM = {0: 10, 1: 12, 2: 23, 3: 36}   # 38.214 표 6.4-1 PUSCH 준비 시간 N2 (UE 처리 능력 1, 심볼)
 N1_SYM = {0: 13, 1: 13, 2: 20, 3: 24}   # 38.214 표 5.3-1 PDSCH 처리 시간 N1 (UE 처리 능력 1, 추가 DMRS 있는 보수적 값, 심볼)
+D21 = 1   # 38.214 6.4 d2,1: PUSCH 첫 심볼이 DMRS만이 아니면 1 → Tproc,2 = (N2 + d2,1) 심볼 (d2,2 = 0: BWP 전환 없음). Tproc,1은 d1,1 = 0으로 봄
 NT13_TERMS = dict(title="용어", lines=[
     "k1: PDSCH를 받은 슬롯에서 그 HARQ-ACK을 PUCCH로 보낼 때까지의 슬롯 수. RRC가 PUCCH 설정의 dl-DataToUL-ACK로 후보(최대 8개)를 주고, "
     "PDSCH를 스케줄하는 DCI가 그중 하나를 고름 (PDSCH-to-HARQ_feedback timing indicator)",
@@ -3837,20 +3885,20 @@ NT13_TERMS = dict(title="용어", lines=[
 NT13_RULE = [dict(title="이 TC가 보는 것", lines=[
     dict(svg=timing_svg()),
     "UE는 RTT만큼 상향을 미리 당겨 보내므로, DCI를 받고 PUSCH를 보내기까지 UE에게 남는 시간은 (k2 + Koffset) 슬롯 − RTT",
-    "이 여유가 PUSCH 준비 시간 N2(38.214 표 6.4-1, UE 처리 능력 1: 15 kHz 10 심볼 ≈ 0.71 ms)보다 길어야 UE가 PUSCH를 제때 만들 수 있음",
-    "HARQ-ACK도 같은 구조: k2 대신 k1(PDSCH → HARQ-ACK 슬롯 수), N2 대신 N1(PDSCH 처리 시간, 38.214 표 5.3-1, UE 처리 능력 1: 15 kHz 추가 DMRS(Demodulation Reference Signal, 복조 참조 신호) 있을 때 13 심볼 ≈ 0.93 ms)",
-    "판정: rfsim 시험값 Koffset(앙각 0°의 RTT)과 설계값 Koffset(설계 최소 앙각의 RTT)에서 PUSCH 여유 ≥ N2, HARQ-ACK 여유 ≥ N1인가 (k1·k2는 후보 중 가장 작은 값)",
+    "이 여유가 PUSCH 준비 시간 Tproc,2보다 길어야 UE가 PUSCH를 보냄 (38.214 6.4: TA 효과를 포함한 PUSCH 첫 심볼이 DCI 수신 끝에서 Tproc,2 뒤. UE 처리 능력 1·15 kHz: N2 10 + d2,1 1 = 11 심볼 ≈ 0.79 ms)",
+    "HARQ-ACK도 같은 구조: k2 대신 k1(PDSCH → HARQ-ACK 슬롯 수), Tproc,2 대신 Tproc,1(PDSCH 처리 시간, 38.214 5.3·표 5.3-1, UE 처리 능력 1: 15 kHz 추가 DMRS(Demodulation Reference Signal, 복조 참조 신호) 있을 때 13 심볼 ≈ 0.93 ms)",
+    "판정: rfsim 시험값 Koffset(앙각 0°의 RTT)과 설계값 Koffset(설계 최소 앙각의 RTT)에서 PUSCH 여유 ≥ Tproc,2, HARQ-ACK 여유 ≥ Tproc,1인가 (k1·k2는 후보 중 가장 작은 값)",
     "참고: n7 스윕의 Koffset별 여유와 실제 접속 결과를 나란히 보임",
     "k + Koffset 시점 계산 자체는 NT-07, 큰 offset의 롤오버는 NT-14에서 봄"])]
 NT13_LAG = []; NT13_STALL = []
 def nt13_rows():
-    """NT-13 근거 표: PUSCH 준비 여유 = (k2 + Koffset) 슬롯 − RTT ≥ N2, HARQ-ACK 처리 여유 = (k1 + Koffset) 슬롯 − RTT ≥ N1
+    """NT-13 근거 표: PUSCH 준비 여유 = (k2 + Koffset) 슬롯 − RTT ≥ Tproc,2, HARQ-ACK 처리 여유 = (k1 + Koffset) 슬롯 − RTT ≥ Tproc,1
     (시험값·설계값 판정, n7 Koffset별 참고, 구성 범위 참고)"""
     k2s = cfg.get("k2_all") or []; k2 = min(k2s) if k2s else None
-    sl = 1.0 / (1 << MU); n2 = N2_SYM.get(MU, 10) / 14.0 * sl   # ms
+    sl = 1.0 / (1 << MU); n2 = (N2_SYM.get(MU, 10) + D21) / 14.0 * sl   # Tproc,2 (ms)
     rows_ = []
     if k2 is None:
-        return [crow("△", "PUSCH 준비 여유", "k2 디코딩 없음 (obs/rrc_cfg.json)", "–", "(k2 + Koffset) 슬롯 − RTT ≥ N2", ph="n2")]
+        return [crow("△", "PUSCH 준비 여유", "k2 디코딩 없음 (obs/rrc_cfg.json)", "–", "(k2 + Koffset) 슬롯 − RTT ≥ Tproc,2", ph="n2")]
     k1s = [int(x) for x in (cfg.get("k1_set") or []) if str(x).lstrip("-").isdigit()]; k1 = min(k1s) if k1s else None
     n1 = N1_SYM.get(MU, 13) / 14.0 * sl
     for name, K_, rtt_, where in ((f"rfsim 시험값", K_RFSIM, rtt_e(0, ALT, 6377.9), "앙각 0°"),
@@ -3859,18 +3907,18 @@ def nt13_rows():
         rows_.append(crow(mk(m_ >= n2), f"PUSCH 준비 여유: {name} Koffset {K_}",
             f"(k2 {k2} + Koffset {K_}) × {sl:g} ms − RTT {rtt_:.2f} ms ({where}) = {m_:.2f} ms",
             f"k2 {k2}, cellSpecificKoffset {K_}",
-            f"여유 ≥ N2 {n2:.2f} ms ({N2_SYM.get(MU, 10)} 심볼)", ph="n2",
-            brief=(f"{name} Koffset {K_}: PUSCH 준비 여유 {m_:.1f} ms ≥ N2" if m_ >= n2 else f"{name} Koffset {K_}: PUSCH 준비 여유 부족 ({m_:.1f} ms)")))
+            f"여유 ≥ Tproc,2 {n2:.2f} ms (N2 {N2_SYM.get(MU, 10)} + d2,1 {D21} 심볼, 38.214 6.4)", ph="n2",
+            brief=(f"{name} Koffset {K_}: PUSCH 준비 여유 {m_:.1f} ms ≥ Tproc,2" if m_ >= n2 else f"{name} Koffset {K_}: PUSCH 준비 여유 부족 ({m_:.1f} ms)")))
         if k1 is None:
             rows_.append(crow("△", f"HARQ-ACK 처리 여유: {name} Koffset {K_}", "k1 후보 디코딩 없음 (obs/rrc_cfg.json)", f"cellSpecificKoffset {K_}",
-                              f"(k1 + Koffset) 슬롯 − RTT ≥ N1 {n1:.2f} ms", ph="n2"))
+                              f"(k1 + Koffset) 슬롯 − RTT ≥ Tproc,1 {n1:.2f} ms", ph="n2"))
             continue
         m1 = (k1 + K_) * sl - rtt_
         rows_.append(crow(mk(m1 >= n1), f"HARQ-ACK 처리 여유: {name} Koffset {K_}",
             f"(k1 {k1} + Koffset {K_}) × {sl:g} ms − RTT {rtt_:.2f} ms ({where}) = {m1:.2f} ms",
             f"k1 후보 {k1s} 중 최소 {k1}, cellSpecificKoffset {K_}",
-            f"여유 ≥ N1 {n1:.2f} ms ({N1_SYM.get(MU, 13)} 심볼)", ph="n2",
-            brief=(f"{name} Koffset {K_}: HARQ-ACK 처리 여유 {m1:.1f} ms ≥ N1" if m1 >= n1 else f"{name} Koffset {K_}: HARQ-ACK 처리 여유 부족 ({m1:.1f} ms)")))
+            f"여유 ≥ Tproc,1 {n1:.2f} ms (N1 {N1_SYM.get(MU, 13)} 심볼, 38.214 5.3)", ph="n2",
+            brief=(f"{name} Koffset {K_}: HARQ-ACK 처리 여유 {m1:.1f} ms ≥ Tproc,1" if m1 >= n1 else f"{name} Koffset {K_}: HARQ-ACK 처리 여유 부족 ({m1:.1f} ms)")))
     # 참고: n7 Koffset별 여유와 실제 결과
     SIORD7 = json.loads(rd("obs/si_order.json") or "{}")
     sub_ = []
@@ -3886,15 +3934,15 @@ def nt13_rows():
             ux = uetx(tag_, g)
             stl_ = ux["stall"] and ux["gnb_stall"]
             if stl_: NT13_STALL.append(K_)
-            res_ = ("접속 실패: 첫 PRACH 직후 UE·gNB가 함께 멈춤 (OAI UE의 상향 앞당김이 왕복 지연보다 짧음, NT-07). 여유 계산과 무관" if stl_ else "접속 실패")
+            res_ = ("접속 실패: 첫 PRACH 직후 UE·gNB가 함께 멈춤 (D가 TA보다 충분히 크지 않음: UE 상향 샘플 생성 시점 결함, NT-07). 여유 계산과 무관" if stl_ else "접속 실패")
         else:
             res_ = f"접속 성공, PUSCH {c.get('ul_n') or 0}건"
             ld_, ts_ = ue_lead(uetx(tag_, g), ag_)
             if ld_ and ts_ and ld_ < ts_:
                 NT13_LAG.append(K_)
-                res_ += (f"\n(NOTE) OAI UE가 상향을 제때 보내지 못하는 값 (앞당김 {ld_}슬롯 < 왕복 지연 {ts_:.1f}슬롯)."
-                         " rfsim이 늦게 온 상향을 기다려 받아 줘서 접속됨 → 실제 장비에서도 된다는 근거 아님 (NT-07, 추정)")
-        pred_ = "여유 ≥ N2 → 접속 기대" if m_ >= n2 else ("여유 < 0 → PUSCH 불가 기대" if m_ < 0 else "0 ≤ 여유 < N2 → 규격상 준비 시간 부족")
+                res_ += (f"\n(NOTE) UE가 상향 샘플을 늦게 만드는 값 (D {ld_}슬롯 − TA {ts_:.1f}슬롯 < 1)."
+                         " 늦은 상향 샘플을 rfsim이 받아 줘서 접속됨(w37 이하) → 실제 장비에서도 된다는 근거 아님 (NT-07, UE 결함 ②)")
+        pred_ = "여유 ≥ Tproc,2 → 접속 기대" if m_ >= n2 else ("여유 < 0 → PUSCH 불가 기대" if m_ < 0 else "0 ≤ 여유 < Tproc,2 → 규격 처리 시간 조건상 준비 시간 부족")
         sub_.append((f"Koffset {K_}: 앙각 {el if el is not None else '?'}°, 여유 {m_:.2f} ms\n{res_}", f"cellSpecificKoffset {K_}", pred_))
     if sub_:
         rows_.append(crow("–", "참고: Koffset별 여유와 실측 (n7)", sub=sub_, ph="n7", brief="Koffset별 PUSCH 준비 여유 (n7, 참고)"))
@@ -4802,15 +4850,18 @@ def la_svg():
           f'<line x1="{x0 + XU - 60}" y1="52" x2="{x0 + XU - 60}" y2="100" style="stroke:{ink};stroke-width:1.2"/>',
           f'<line x1="{x0 + XU - 60}" y1="78" x2="{x0 + XG - 58}" y2="98" style="stroke:{ink};stroke-width:1.7" marker-end="url(#la)"/>', T(x0 + 180, 80, "PUSCH", c=ink, w=600, sz=11),
           node(x0 + XG - 60, 104, 116, 34, ok, "CRC 검사", "gNB가 디코딩하며 바로 앎"),
-          f'<line x1="{x0 + XG - 60}" y1="138" x2="{x0 + XG - 60}" y2="154" style="stroke:{ok};stroke-width:1.7" marker-end="url(#lo)"/>',
-          node(x0 + XG - 60, 156, 116, 34, ok, "BLER 추정", "무선 피드백 불필요"),
-          T(x0 + 200, 132, "gNB 안에서 고리가 닫힘", "start", ok, 700, 11), T(x0 + 200, 147, "(HARQ 피드백을 꺼도 그대로)", "start", ok, 400, 10.5),
-          f'<line x1="{x0 + XG - 60}" y1="190" x2="{x0 + XG - 60}" y2="256" style="stroke:{bad};stroke-width:1.8;stroke-dasharray:5 4" marker-end="url(#lb)"/>',
-          T(x0 + XG - 50, 214, "✕ OAI: disable_harq면", "start", bad, 700, 11), T(x0 + XG - 50, 229, "이 갱신을 멈춤", "start", bad, 700, 11),
+          f'<line x1="{x0 + XG - 60}" y1="138" x2="{x0 + XG - 60}" y2="154" style="stroke:{bad};stroke-width:1.8;stroke-dasharray:5 4" marker-end="url(#lb)"/>',
+          node(x0 + XG - 60, 156, 116, 34, bad, "BLER 추정", "실패가 안 들어와 0에 고정"),
+          T(x0 + 200, 132, "원래는 gNB 안에서 고리가 닫힘", "start", ok, 700, 11), T(x0 + 200, 147, "(HARQ 피드백을 꺼도 그대로여야 함)", "start", ok, 400, 10.5),
+          T(x0 + 200, 168, "✕ OAI: disable_harq면", "start", bad, 700, 11), T(x0 + 200, 183, "CRC 결과를 보지 않음", "start", bad, 700, 11),
+          T(x0 + 200, 198, "→ 실패가 BLER에 안 들어감", "start", bad, 400, 10.5),
+          f'<line x1="{x0 + XG - 60}" y1="190" x2="{x0 + XG - 60}" y2="256" style="stroke:{bad};stroke-width:1.7" marker-end="url(#lb)"/>',
+          T(x0 + XG - 50, 214, "BLER 0 → 목표보다 낮다고", "start", bad, 700, 11), T(x0 + XG - 50, 229, "보고 MCS를 계속 올림", "start", bad, 700, 11),
           node(x0 + XG - 60, 260, 116, 34, bad, "UL MCS", "발산 (이번: 27, 256QAM)"),
           T(x0 + 180, 322, "UL은 피드백을 꺼도 링크 adaptation을 유지할 수 있음", c=ink, w=600, sz=11),
-          T(x0 + 180, 338, "→ OAI는 갱신을 멈춰 MCS가 올라가기만 함 → UL 손실 → RLF", c=bad, sz=10.5),
-          fix(x0, "NT-17", "MODIFY", "PUSCH CRC로 UL BLER 갱신 유지")]
+          T(x0 + 180, 338, "→ OAI는 CRC 실패를 BLER에 넣지 않음 (BLER 0 고정)", c=bad, sz=10.5),
+          T(x0 + 180, 353, "→ MCS가 올라가기만 함 → UL 손실 → RLF", c=bad, sz=10.5),
+          fix(x0, "NT-17", "MODIFY", "PUSCH CRC 실패를 UL BLER 통계에 넣기")]
     g += [T(W / 2, H - 14, "HARQ 피드백 끄기는 UE → gNB의 HARQ-ACK(DL 결과 보고)를 없애는 것. UL 결과(PUSCH CRC)는 원래 gNB에 있으므로 영향이 없어야 함", "middle", sub, 400, 11)]
     return (f'<svg viewBox="0 0 {W} {H}" width="100%" style="max-width:{W}px;height:auto;display:block;margin:6px auto 4px" role="img" aria-label="DL·UL 오류를 아는 곳과 링크 adaptation">'
             f'<defs>{mk_("la", ink)}{mk_("lb", bad)}{mk_("lo", ok)}</defs>' + "".join(g) + '</svg>')
@@ -5762,7 +5813,7 @@ src7 = sw   # NT-07은 n7 Koffset 스윕으로만 판정
 if src7:
     rows7, res, act, todo7 = nt07_rows(src7)
     put(7, res, act, rows7, f"{RUN}: obs/koffset.json, obs/sched_alloc.csv.gz (MAC debug 전수), obs/si_order.json, obs/ue_si.json", todo7)
-    V[7]["legend"] = KOFF_RULE + ([UE_DEFECTS] if any(r_["mark"] == "◆" or "실제 장비에서도 된다는 근거 아님" in json.dumps(r_, ensure_ascii=False) for r_ in rows7) else [])
+    V[7]["legend"] = KOFF_RULE + ([UE_DEFECTS] if any(r_["mark"] == "◆" or "근거 아님" in json.dumps(r_, ensure_ascii=False) for r_ in rows7) else [])
 else:
     notrun(7, "n7 미시행 (Koffset 스윕, MAC debug 필요)")
 k2c = set(cfg.get("k2_common") or []); d_ = [2, 3, 4, 6][MU]
@@ -5817,10 +5868,10 @@ if n2:
     V[13]["legend"] = NT13_RULE + [NT13_TERMS]
     if NT13_LAG or NT13_STALL:
         V[13]["legend"].append(dict(title="참고 행(n7 Koffset별 실측) 읽는 법", lines=[
-            "Koffset을 작게 한 회차의 실측 결과는 OAI UE와 rfsim의 한계 때문에 위의 여유 계산과 다르게 나옴 (자세한 내용은 NT-07)",
-            "OAI UE는 상향을 '3 + Koffset' 슬롯 앞서 준비함. 이 값이 왕복 지연(약 19슬롯)보다 작으면 상향을 제때 보낼 수 없음",
-            "rfsim은 실제 시계에 맞춰 도는 것이 아니라, gNB와 UE가 서로 데이터를 넘겨줄 때까지 기다리며 진행함. 그래서 조금 늦은 상향은 받아 주고(시험이 느려짐), 많이 늦으면 양쪽이 서로 기다리다 멈춤",
-            ] + ([f"Koffset {'·'.join(map(str, sorted(set(NT13_LAG))))}의 '접속 성공'은 rfsim이 늦은 상향을 받아 준 결과일 수 있어, 실제 장비에서도 된다는 근거로 쓰지 않음"] if NT13_LAG else [])
+            "Koffset을 작게 한 회차의 실측 결과는 UE 결함과 rfsim 동작 때문에 위의 여유 계산과 다르게 나옴 (자세한 내용은 NT-07)",
+            "UE는 상향 슬롯의 샘플을 그 슬롯보다 D = 3 + Koffset 슬롯 먼저 만들기 시작함. D − TA(왕복 지연, 약 19슬롯)가 약 1슬롯보다 작으면 보낼 시각이 지난 뒤에 샘플이 만들어짐 (UE 상향 샘플 생성 시점 결함)",
+            "w49 이전 rfsim은 늦게 만든 샘플도 받아 줘 접속되고, w49부터는 UE 송신 링이 늦은 샘플을 버려 접속 실패. 아주 늦으면 gNB·UE가 서로 기다리다 멈춤",
+            ] + ([f"Koffset {'·'.join(map(str, sorted(set(NT13_LAG))))}의 '접속 성공'은 늦게 만든 상향 샘플을 rfsim이 받아 준 결과라, 실제 장비에서도 된다는 근거로 쓰지 않음"] if NT13_LAG else [])
               + ([f"Koffset {'·'.join(map(str, sorted(set(NT13_STALL))))}의 '접속 실패'는 늦음이 너무 커서 첫 PRACH 직후 UE·gNB가 함께 멈춘 것이라, 여유 계산과 무관함"] if NT13_STALL else [])))
     inw = bool(pr) and (not rw or pr["max"] <= rw)
     # rar_window_fail = UE의 RAR 창 만료(= 프리앰블 재전송) 수. 검출된 프리앰블의 RAR이 모두 창 안이면, 만료는 gNB 미검출 등
@@ -5872,7 +5923,7 @@ if n2:
         rows23.append(crow("◆", "참고: 첫 PRACH 미송신 → 창 만료 [UE 결함]",
                            f"{n_first}건 ({n_first_c}/{N}회차): 첫 PRACH가 gNB 검출 기록 없이 RAR 창 만료, 두 번째 이후 PRACH는 검출"
                            + (f"\n실행 전체 {a_miss}/{len(allf)}회차" if allf else ""), "–",
-                           "SIB19 직후 송신 타임라인 전환(앞당김 3 → 3 + Koffset 슬롯) 구간의 PRACH 기회를 고르지 않음 (OAI UE 결함 ①, 아래 'UE 쪽 결함')", ph="n2",
+                           "SIB19 직후 송신 타임라인 전환(D 3 → 3 + Koffset 슬롯) 구간의 PRACH 기회를 고르지 않음 (UE 결함 ①, 아래 'UE 쪽 결함')", ph="n2",
                            brief=f"첫 PRACH 미송신 {n_first}건 (참고)"))
     if mis:       # 참고: gNB L1 PRACH 검출 (판정 밖, 구현 개선 후보)
         rows23.append(crow("–", "참고: RAPID 불일치 → 창 만료 [gNB 개선 (구현)]",
@@ -5886,7 +5937,7 @@ if n2:
                                 "rows": per}})
     if n_first:
         why23 += [dict(nest=dict(t=f"첫 프리앰블 미검출 {n_first}건 ({n_first_c}/{N}회차): 첫 PRACH가 gNB 검출 기록 없이 RAR 창 만료 (두 번째 이후 PRACH는 검출)", c=[
-                      "첫 PRACH는 SIB19를 받은 프레임의 기회를 골라 보냄. SIB19 반영 직후 OAI UE의 송신 타임라인이 바뀌는 구간(송신 앞당김 3 → 3 + Koffset 슬롯, TA를 NTN 값으로 옮김)이라 송신되지 않음",
+                      "첫 PRACH는 SIB19를 받은 프레임의 기회를 골라 보냄. SIB19 반영 직후 UE의 송신 타임라인이 바뀌는 구간(D 3 → 3 + Koffset 슬롯, TA를 NTN 값으로 옮김)이라 송신되지 않음",
                       "UE 결함 ① (아래 'UE 쪽 결함'). gNB 결함 아님"]))]
     if mis:
         why23 += [dict(nest=dict(t=f"RAPID 불일치 {len(mis)}건: gNB가 같은 루트의 옆 번호로 검출 ("
