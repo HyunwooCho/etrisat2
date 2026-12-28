@@ -25,6 +25,9 @@ SKIP_DIRS = {'.git', 'ran_build', 'build', 'cmake_targets'}
 MINLEN = 6                                               # 조각 최소 길이 (짧으면 아무 데나 걸림)
 VAR = '\x01'                                             # 변수 자리 (조각을 여기서 끊음)
 # OAI 로그 틀이 붙이는 머리말(소스 문자열에는 없음): "[NR_MAC] " 모듈, "I " 수준 → 조각에서 뺌
+# ASN.1 이름(하이픈 표기: si-Periodicity-r17, am-WithLongSN-RedCap-r17, maxNumberMIMO-LayersPDSCH)은 tshark -V 출력·uecap XML에서
+# 읽는 문구라 OAI 로그 문구가 아님. OAI C 소스에는 밑줄 표기(_r17)로만 있고 하이픈 표기는 주석에나 있어, 대조하면 주석이 바뀐 것을 ⚠로 냄
+ASN1 = re.compile(r'(?<![\w-])[a-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*-(?:r1[5-9]|v1[5-9]\d0|[A-Z][A-Za-z0-9]*)(?![\w-])')
 LOGHEAD = re.compile(r'^\s*(?:\[[A-Z0-9_]+\]\s*)?(?:[IDWEA]\s+(?=[A-Za-z\[(]))?')
 
 # ---------------------------------------------------------------- 1. 스크립트에서 문구 뽑기
@@ -411,12 +414,19 @@ def main(a):
     items = extract()
     for it in items:
         it['frags'] = frags_of(it)
-    usable = [it for it in items if it['frags']]
+    asn = [it for it in items if it['frags'] and all(ASN1.search(f) for f in it['frags'])]
+    for it in asn:
+        it['asn'] = True
+    usable = [it for it in items if it['frags'] and not it.get('asn')]
     allf = sorted({f for it in usable for f in it['frags']})
     print(f'== 스크립트에서 뽑은 문구 {len(items)}개 (조각을 만든 것 {len(usable)}개, 조각 {len(allf)}개)')
+    print(f'   디코더 출력 문구 {len(asn)}개는 대조하지 않음 (tshark·uecap XML의 ASN.1 이름: OAI 로그가 아님)' + ('' if show_all or a[0] == 'list' else ': -a로 목록'))
+    if show_all and a[0] != 'list':
+        for it in asn:
+            print(f'   {", ".join(repr(f) for f in it["frags"])[:70]:72}  {",".join(it["where"][:2])}')
     if a[0] == 'list':
-        for it in (items if verbose else usable):
-            print(f'{",".join(it["where"][:2]):34} {it["kind"]:4} {" | ".join(repr(f) for f in it["frags"]) or "(조각 없음)"}'
+        for it in (items if verbose else usable + asn):
+            print(f'{",".join(it["where"][:2]):34} {"asn " if it.get("asn") else it["kind"]:4} {" | ".join(repr(f) for f in it["frags"]) or "(조각 없음)"}'
                   + (f'\n{"":39}{it["pat"][:140]!r}' if verbose else ''))
         return 0
     fi_ = sorted({f for it in usable if it['icase'] for f in it['frags']})
