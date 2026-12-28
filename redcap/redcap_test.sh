@@ -121,7 +121,7 @@ BARRED_ATTACH_TIMEOUT=${BARRED_ATTACH_TIMEOUT:-40}   # p2b: 접속하지 않는 
 
 # 회차 구성
 PHASES_DEFAULT="p1 p2 p3 p4 p5"
-P4_CYCLES=${P4_CYCLES:-20}
+P4_CYCLES=${P4_CYCLES:-5}    # 앞 P4_DEBUG_CYCLES회가 판정 근거(할당 전수), 나머지는 반복 확인. 2026.w49까지의 비교 실행은 20
 P4_DEBUG_CYCLES=${P4_DEBUG_CYCLES:-3}       # 앞 N회 MAC debug (0이면 안 함)
 P4_UECAP_R=${P4_UECAP_R:-base}             # p4 RedCap UE capability: base(uecap_rc.xml) | longsn | 64qam | 2rx
 P4_PAIR=${P4_PAIR:-redcap}                 # p4 상대 UE: redcap(두 번째 RedCap UE, RC-13 재정의) | normal(일반 UE)
@@ -138,6 +138,8 @@ UE_TUN=${UE_TUN:-oaitun_ue1}
 PING_COUNT=${PING_COUNT:-20}
 IPERF_TIME=${IPERF_TIME:-10}
 IPERF_UDP_BW=${IPERF_UDP_BW:-2M}
+IPERF_CONNECT_MS=${IPERF_CONNECT_MS:-5000}   # iperf 제어 연결을 이 시간(ms) 안에 못 맺으면 바로 실패 (데이터가 안 통하는 UE에서 IPERF_TIME+30 s를 기다리지 않게)
+IPERF_CT_OPT=$(iperf3 --help 2>&1 | grep -q -- --connect-timeout && echo "--connect-timeout $IPERF_CONNECT_MS")   # 이 옵션이 없는 iperf3면 예전처럼
 IPERF_PORT_N=${IPERF_PORT_N:-5211}          # 기존 iperf3 서버(5201)와 겹치지 않는 포트, 종료 시 이 두 개만 정리
 IPERF_PORT_R=${IPERF_PORT_R:-5212}
 
@@ -763,7 +765,7 @@ p4_traffic() {  # p4_traffic <cycle tag> — 두 UE 동시 UDP DL, 이어서 동
       local port; [[ $r == n ]] && port=$IPERF_PORT_N || port=$IPERF_PORT_R
       f=$RUN_DIR/data_${c}_$(p4_sfx "$r")_${dir}.json
       # shellcheck disable=SC2046
-      ip netns exec "${NS[$r]}" timeout $(( IPERF_TIME + 30 )) iperf3 -c "$DN_IP" -B "${UIP[$r]}" -p "$port" \
+      ip netns exec "${NS[$r]}" timeout $(( IPERF_TIME + 30 )) iperf3 $IPERF_CT_OPT -c "$DN_IP" -B "${UIP[$r]}" -p "$port" \
         -t "$IPERF_TIME" -u -b "$IPERF_UDP_BW" -J $( [[ $dir == dl ]] && echo -R ) >"$f" 2>&1 &
       pids+=($!)
     done
@@ -794,7 +796,7 @@ p4_after() {  # p4_after <cycle tag> — RedCap UE(r) 해제 직후 남은 UE(n 
     log "  RedCap UE(r) 해제 후 $(p4_label "$P4_SFX_N")($P4_SFX_N) 단독 UDP ${dir^^} ${IPERF_UDP_BW}, ${IPERF_TIME}s"
     f=$RUN_DIR/data_${c}_${P4_SFX_N}_after_${dir}.json
     # shellcheck disable=SC2046
-    ip netns exec "${NS[n]}" timeout $(( IPERF_TIME + 30 )) iperf3 -c "$DN_IP" -B "${UIP[n]}" -p "$IPERF_PORT_N" \
+    ip netns exec "${NS[n]}" timeout $(( IPERF_TIME + 30 )) iperf3 $IPERF_CT_OPT -c "$DN_IP" -B "${UIP[n]}" -p "$IPERF_PORT_N" \
       -t "$IPERF_TIME" -u -b "$IPERF_UDP_BW" -J $( [[ $dir == dl ]] && echo -R ) >"$f" 2>&1
     sleep 2
   done
@@ -1004,7 +1006,7 @@ cmd_run() {
     echo "nr_max_dl_layers=$(nr_max_dl_layers)"   # RC-09 기대값 계산 (gNB conf에 maxMIMO_layers가 없을 때의 상한)
     for v in GNB_CONF UE_CONF_N UECAP_N UE_CONF_R UECAP_R UE_OPTS LOG_OPTS GNB_EXTRA UE_EXTRA UE_EXTRA_R MAC_DEBUG_OPTS USE_T \
              RECORD_EXTRA ATTACH_TIMEOUT BARRED_ATTACH_TIMEOUT RELEASE_TIMEOUT HOLD_SEC IDLE_GAP P1_HOLD \
-             P1_UE P4_CYCLES P4_DEBUG_CYCLES P4_UECAP_R P4_PAIR P4_UECAP_R2 P5B_UE_EXTRA DN_IP PING_COUNT IPERF_TIME IPERF_UDP_BW CN_IF BL_GNB_CONF; do
+             P1_UE P4_CYCLES P4_DEBUG_CYCLES P4_UECAP_R P4_PAIR P4_UECAP_R2 P5B_UE_EXTRA DN_IP PING_COUNT IPERF_TIME IPERF_UDP_BW IPERF_CONNECT_MS CN_IF BL_GNB_CONF; do
       printf '%s=%q\n' "$v" "${!v}"; done
     echo "gnb_conf_sha256=$(sha256sum "$GNB_CONF" | cut -d' ' -f1)"
     if [[ -x $HOOK_TOOL ]]; then   # 훅마다 <이름>_hooks=src=소스 bin=실행 파일 build=ok|needed
@@ -2553,7 +2555,7 @@ c1, c2 = CAPN.get(g('P4_UECAP_R', 'base'), CAPN['base']), CAPN.get(g('P4_UECAP_R
 pair = (dict(label='UE 2', role='RedCap UE 2', conf=B(g('UE_CONF_R2')), uecap=c2[0], note=c2[1], copy=c2[2], opts=g('UE_EXTRA_R') or '없음')
         if g('P4_PAIR', 'redcap') == 'redcap' else UE0)
 gnb = B(g('GNB_CONF'))
-cyc, dbg = g('P4_CYCLES', '20'), g('P4_DEBUG_CYCLES', '3')
+cyc, dbg = g('P4_CYCLES', '5'), g('P4_DEBUG_CYCLES', '3')
 bw, it = g('IPERF_UDP_BW', '2M'), g('IPERF_TIME', '10')
 P = [
     dict(id='p1', title='gNB 단독 · SIB1', tcs=['RC-01', 'RC-01_1', 'RC-02', 'RC-03', 'RC-04'], variants=[dict(
