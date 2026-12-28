@@ -1025,17 +1025,20 @@ function prepHtml(I, P) {
   const autoBuild = P.cmake_cache ? `<label class="fl" style="display:block;margin-top:8px"><input type="checkbox" class="h-build" checked> 넣거나 뺀 뒤 바로 부분 빌드</label>` : `<p class="fl">전체 빌드를 한 번 하면 넣기·빼기 뒤 부분 빌드를 이어서 할 수 있음</p>`;
   const HK = hs.map(h => ({ h, hooks: h.rows.filter(r => r.kind !== "fix"), fixes: h.rows.filter(r => r.kind === "fix") }));
   const toPortH = HK.flatMap(({ h, hooks }) => hooks.filter(r => r.ver === "other" && r.src !== "applied").map(r => h.group + "/" + r.name));
+  const toPort = HK.flatMap(({ h, fixes }) => fixes.filter(r => r.ver === "other" && r.src !== "applied").map(r => h.group + "/" + r.name));
+  // 태그를 바꾼 뒤 한 번에: 훅과 수정 패치를 같이 포팅 (어느 카드의 버튼을 눌러도 같음)
+  const portAll = [...toPortH, ...toPort], short = xs => xs.map(x => x.split("/")[1]).join(", ");
+  const portAllRow = !portAll.length ? "" : `<div class="row" style="margin:6px 0 4px"><button class="btn pri" data-prep="hooks" data-act="port" data-tool="*" data-names="${esc(portAll.join(" "))}" ${dis} title="다른 OAI 버전에서 만든 훅·수정 패치를 지금 소스 기준으로 다시 씀 (처음 가는 버전은 병합, 가 본 버전은 보관본 사용, upstream에 반영된 수정 패치는 건너뜀). 패치 파일만 바뀜">현재 버전(${esc(o.describe || "?")})으로 모두 포팅</button> <span class="fl">${[toPortH.length ? `훅 ${toPortH.length}개: ${esc(short(toPortH))}` : "", toPort.length ? `수정 패치 ${toPort.length}개: ${esc(short(toPort))}` : ""].filter(Boolean).join(" · ")} — 다른 버전에서 만든 것 (빠져 있는 것만)</span></div>`;
   const cHook = !HK.some(x => x.hooks.length || !x.h.rows.length) ? "" : `<div class="card"><h2>시험용 훅</h2>${S.group === "BL" ? `<p class="sub">베이스라인은 훅 없는 빌드가 기준 → 모두 빼고 다시 빌드</p>` : `<p class="sub">시험 도구: 판정에 필요한 로그·동작을 시험할 때만 더하는 임시 코드</p>`}
-    ${toPortH.length ? `<div class="row" style="margin:6px 0 4px"><button class="btn pri" data-prep="hooks" data-act="port" data-tool="*" data-names="${esc(toPortH.join(" "))}" ${dis} title="다른 OAI 버전에서 만든 훅을 지금 소스 기준으로 다시 씀 (처음 가는 버전은 병합, 가 본 버전은 보관본 사용). 패치 파일만 바뀜">현재 버전(${esc(o.describe || "?")})으로 모두 포팅</button> <span class="fl">${toPortH.length}개: ${esc(toPortH.map(x => x.split("/")[1]).join(", "))} — 다른 버전에서 만든 훅 (빠져 있는 것만)</span></div>` : ""}
+    ${portAllRow}
     ${HK.filter(x => x.hooks.length || !x.h.rows.length).map(({ h, hooks }) => `<div class="vt">${toolHead(h)}
       ${S.group === "BL" ? "" : h.own ? ` <span class="st info">${h.group === S.group ? "이 시험" : h.need ? "이 시험에 필요: " + esc(h.need.join(", ")) : "이 시험에 필요"}</span>` : ` <span class="st na">다른 시험</span>${hooks.some(r => r.src && r.src !== "none") ? ' <span class="fl">— 들어 있음: 이 시험만 할 때는 빼 두면 그 수정 없이 돎 (빼기 뒤 다시 빌드)</span>' : ' <span class="fl">— 빠져 있음</span>'}`}</div>
       ${hooks.length ? hTable(h, hooks, false) : `<p class="fl">${esc((h.err || []).join(" ") || "훅 패치 없음")}</p>`}
       <div class="row" style="margin-top:8px">${hooks.length ? `<button class="btn${S.group !== "BL" && h.own && !h.need ? " pri" : ""}" data-prep="hooks" data-act="apply" data-tool="${esc(h.group)}" data-names="${esc(names(hooks))}" ${dis}>훅 모두 넣기</button><button class="btn${S.group === "BL" || (!h.own && !h.need) ? " pri" : ""}" data-prep="hooks" data-act="revert" data-tool="${esc(h.group)}" data-names="${esc(names(hooks))}" ${dis}>훅 모두 빼기</button>` : ""}
         ${needBuild(hooks)}</div>`).join("")}
     ${autoBuild}</div>`;
-  const toPort = HK.flatMap(({ h, fixes }) => fixes.filter(r => r.ver === "other" && r.src !== "applied").map(r => h.group + "/" + r.name));
   const cFix = !HK.some(x => x.fixes.length) ? "" : `<div class="card"><h2>수정 패치</h2><p class="sub">OAI 수정 후보: 하나씩 넣고 빼며 판별 (빼고도 통과하면 수정 불필요)</p>
-    ${toPort.length ? `<div class="row" style="margin:6px 0 4px"><button class="btn pri" data-prep="hooks" data-act="port" data-tool="*" data-names="${esc(toPort.join(" "))}" ${dis} title="다른 OAI 버전에서 만든 수정 패치를 지금 소스 기준으로 다시 씀 (처음 가는 버전은 병합, 가 본 버전은 보관본 사용)">현재 버전(${esc(o.describe || "?")})으로 모두 포팅</button> <span class="fl">${toPort.length}개: ${esc(toPort.map(x => x.split("/")[1]).join(", "))}</span></div>` : ""}
+    ${portAllRow}
     ${HK.filter(x => x.fixes.length).map(({ h, fixes }) => { const ins = fixes.filter(r => r.src === "none" && r.ver !== "other" && r.ver !== "upstream"), outs = fixes.filter(r => r.src === "applied");
       return `<div class="vt">${toolHead(h)}</div>${hTable(h, fixes, true)}
       <div class="row" style="margin-top:8px"><button class="btn" data-prep="hooks" data-act="apply" data-tool="${esc(h.group)}" data-names="${esc(names(ins) || "none")}" ${dis || (ins.length ? "" : "disabled")} title="지금 버전용이고 빠져 있는 수정 패치를 모두 넣음">수정 패치 모두 넣기</button><button class="btn" data-prep="hooks" data-act="revert" data-tool="${esc(h.group)}" data-names="${esc(names(outs) || "none")}" ${dis || (outs.length ? "" : "disabled")}>수정 패치 모두 빼기</button>
@@ -1123,7 +1126,8 @@ function bindPrep(I, P) {
       tracer: "T-tracer 빌드", apt: `설치: ${body.pkgs && body.pkgs.join(", ")}`, cn5g: { up: "코어망 올리기", down: "코어망 내리기 (돌고 있는 시험이 있으면 끊김)", status: "코어망 상태", init: "코어망 compose를 공용 폴더로 가져오기" }[body.act],
       hooks: body.tool === "*" && body.act === "revert" ? `훅·수정 패치 ${body.names.length}개 모두 빼기: ${rvSay(body.names)}\n이 폴더 소스에서만 뺌 (패치 파일은 그대로). 다시 빌드하기 전까지 실행 파일에는 남아 있음`
         : body.act === "port"
-        ? (fx => `${fx ? "수정 패치" : "훅"}를 현재 버전으로 포팅: ${(body.names || []).map(n => n.split("/").pop()).join(" ")}\n패치 파일만 바꿔 씀 (OAI 소스·실행 파일은 그대로). 시험에 쓰려면 이어서 [넣기] 또는 [${fx ? "수정 패치" : "훅"} 모두 넣기]`)((body.names || []).every(n => /^fix_/.test(n.split("/").pop())))
+        ? (k2 => `${k2}를 현재 버전으로 포팅: ${(body.names || []).map(n => n.split("/").pop()).join(" ")}\n패치 파일만 바꿔 씀 (OAI 소스·실행 파일은 그대로). 시험에 쓰려면 이어서 [넣기] 또는 [${k2} 모두 넣기]`)(
+            (nf => nf === 0 ? "훅" : nf === (body.names || []).length ? "수정 패치" : "훅·수정 패치")((body.names || []).filter(n => /^fix_/.test(n.split("/").pop())).length))
         : `${(body.names || []).every(n => /^fix_/.test(n)) ? "수정 패치" : "시험용 훅"} ${body.act === "apply" ? "넣기" : "빼기"}: ${body.names && body.names.join(" ")}\n${body.build ? "이어서 부분 빌드" : "(다시 빌드해야 실행 파일에 반영)"}`,
       kill_stale: `남은 OAI 프로세스 ${(P.stale || []).length}개 정리\n${(P.stale || []).map(x => x.pid + " " + x.bin + " " + (x.conf || "")).join("\n")}` }[k];
     if (k !== "cn5g" || body.act !== "status") if (!confirm(say)) return;
@@ -1390,7 +1394,7 @@ function dockSync() {   // 처음 열 때: 돌고 있는 작업이 있으면 이
   else if (D.id) fillSel();
 }
 setInterval(() => { if (!document.hidden && S.st) api("/api/jobs").then(r => { const was = S.st.job && S.st.job.id, now = r.job && r.job.id;
-  S.st.jobs = r.jobs; if (was !== now) { S.st.job = r.job; header(); if (now) openDock(now, false); if (S.tab === "env") show("env"); } }).catch(() => {}); }, 4000);
+  S.st.jobs = r.jobs; if (was !== now) { S.st.job = r.job; header(); if (now) openDock(now, false); if (S.tab === "env") { S.prepR = !now || !!was; show("env"); } } }).catch(() => {}); }, 4000);
 load();
 </script>
 </body>
