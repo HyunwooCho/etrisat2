@@ -619,11 +619,24 @@ def proc_exits(d, phase):
     return out
 
 
+def _ppid(pid):
+    try:
+        return int(open(f'/proc/{pid}/stat').read().rsplit(')', 1)[1].split()[1])
+    except (OSError, ValueError, IndexError):
+        return 0
+
+
+def _oai_top(lines):
+    """pgrep -af 줄 중 OAI가 fork한 자식(T tracer 등, 부모와 명령줄이 같음)은 제외. 부모가 같은 목록에 있으면 자식으로 판단"""
+    pids = {l.strip().partition(' ')[0] for l in lines}
+    return [l for l in lines if str(_ppid(l.strip().partition(' ')[0])) not in pids]
+
+
 def live_net():
     """돌고 있는 gNB·UE의 실행 상태와 IP·포트 (구성도 표시용). root 서버에서만 netns 안의 주소를 읽음
     gnb: [{pid, conf, rfsim_port, t_port, ng, ngu, amf}], ue: [{pid, conf, uecap, ns, ns_ip, rfsim, tun, t_port, iperf}]"""
     try:
-        ps = subprocess.run(['pgrep', '-af', STALE_RE + '|iperf3'], capture_output=True, text=True, timeout=5).stdout.splitlines()
+        ps = _oai_top(subprocess.run(['pgrep', '-af', STALE_RE + '|iperf3'], capture_output=True, text=True, timeout=5).stdout.splitlines())
     except Exception:
         return {}
     G, U, IP = [], [], []
@@ -689,7 +702,7 @@ def stale_oai():
     except Exception:
         return []
     out = []
-    for l in r.stdout.splitlines():
+    for l in _oai_top(r.stdout.splitlines()):
         pid, _, cmd = l.strip().partition(' ')
         if not pid.isdigit() or 'pgrep' in cmd or not re.search(r'/nr-(soft|uesoft)modem\b', cmd.split(' ')[0]):
             continue

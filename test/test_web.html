@@ -537,7 +537,7 @@ async function loadCat(force) {
   return S.cat;
 }
 const CATF = [["purpose", "검증 목적"], ["background", "배경"], ["pre", "사전조건"], ["proc", "시험 절차"], ["criteria", "합격 기준"], ["point", "측정 지점·산출물"],
-  ["spec", "Spec 참조"], ["rel", "Rel"], ["impl", "구현 상태"], ["result", "시험 결과"], ["action", "코드 액션"], ["evidence", "근거"], ["note", "비고"]];
+  ["spec", "Spec 참조"], ["rel", "Rel"], ["impl", "구현 상태"], ["note", "비고"]];   // 시험 결과·코드 액션·근거·검증일은 엑셀에 적은 결과라 화면에서 제외 (실제 결과는 결과 탭)
 const catDetail = (c, span) => `<tr class="catd" hidden><td colspan="${span}"><dl>${CATF.filter(([k]) => c[k]).map(([k, l]) => `<dt>${l}</dt><dd>${esc(c[k])}</dd>`).join("")}</dl></td></tr>`;
 function catHead(cat, I, n) {
   return `<div class="row" style="justify-content:space-between;align-items:flex-start"><h2>${esc(I.title)} · 시험 항목 ${n}개</h2>
@@ -721,9 +721,8 @@ async function viewTests(I) {
     <h2>${esc(t.name)} <span class="fl">${esc(t.tcs[0].tc)} ~ ${esc(t.tcs[t.tcs.length - 1].tc)}</span></h2><p class="sub">${esc(t.sub)}</p>
     <div class="tp-b">
       <div class="figs">${t.figs.map(f => `<figure class="fig"><figcaption>${esc(f.title)}</figcaption>${FIG[f.type] ? FIG[f.type](f) : ""}</figure>`).join("")}</div>
-      <div class="tw"><table class="t tct fixw"><colgroup><col style="width:11%"><col style="width:24%"><col style="width:39%"><col style="width:10%"><col style="width:16%"></colgroup><thead><tr><th>TC</th><th>항목</th><th>보는 것</th><th>회차</th><th>시험 결과 · 코드 액션</th></tr></thead><tbody>
-        ${t.tcs.map(c => { const x = CX[c.tc] || {}; return `<tr data-tc="${esc(c.tc)}" class="cx"><td class="m">${esc(c.tc)}</td><td>${esc(c.item)}</td><td class="wh">${esc(c.what)}</td><td>${phChip(c.ph)}</td>
-          <td class="xl">${esc([x.result, x.action].filter(v => v && v !== "None").join(" · ") || "-")}</td></tr>${x.id ? catDetail(x, 5) : ""}`; }).join("")}
+      <div class="tw"><table class="t tct fixw"><colgroup><col style="width:11%"><col style="width:27%"><col style="width:50%"><col style="width:12%"></colgroup><thead><tr><th>TC</th><th>항목</th><th>보는 것</th><th>회차</th></tr></thead><tbody>
+        ${t.tcs.map(c => { const x = CX[c.tc] || {}; return `<tr data-tc="${esc(c.tc)}" class="cx"><td class="m">${esc(c.tc)}</td><td>${esc(c.item)}</td><td class="wh">${esc(c.what)}</td><td>${phChip(c.ph)}</td></tr>${x.id ? catDetail(x, 4) : ""}`; }).join("")}
       </tbody></table></div>
     </div>
   </section>`).join("");
