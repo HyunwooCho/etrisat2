@@ -13,8 +13,13 @@ port <OAI_DIR> <패치> [--base <커밋>] [--write]
       base = 패치를 만든 커밋 (머리말 '# base:' 또는 --base). 지금 저장소에 그 커밋이 있어야 함 (없으면 git fetch --tags)
       파일마다: base 원본에 패치를 넣은 것 ↔ base 원본 ↔ 지금 HEAD 파일을 git merge-file로 합침
         충돌 없음 → 지금 HEAD 기준 hunk로 새 패치 (<패치>.ported, --write면 바꿔 쓰고 예전 것은 <그룹 폴더>/.port_backup/)
-        충돌     → <그룹 폴더>/.port_work/<이름>/<파일>에 충돌 표시(<<<<<<< ======= >>>>>>>)를 남김.
-                   그 파일을 고친 뒤 port를 다시 부르면 고친 내용으로 패치를 만듦
+        충돌     → 먼저 '표지 줄만 더한 충돌'은 저절로 풂: 패치 쪽이 base에 표지(…-DIAG) 줄을 앞이나 뒤에 더한 것뿐이면
+                   지금 HEAD 쪽을 그대로 두고 그 표지 줄만 같은 쪽에 붙임 (우리 줄을 바꾸지 않으므로 안전)
+                   단 더한 줄이 인자 목록의 한 줄(쉼표로 끝남: 함수 인자·호출 인자)이면 순서가 뜻을 가지므로 풀지 않고 남김
+                   남은 충돌(우리가 기존 줄을 고친 곳 등)은 <그룹 폴더>/.port_work/<이름>/<파일>에 충돌 표시
+                   (<<<<<<< HEAD ||||||| base ======= 패치 >>>>>>>)를 남김. 그 파일을 고친 뒤 port를 다시 부르면 고친 내용으로 패치를 만듦
+                   .port_work/<이름>/.target에 그때의 OAI 커밋을 적어 둠: 다른 커밋으로 포팅할 때는 그 손 풀이를 쓰지 않고
+                   .port_work/<이름>@<커밋10자>로 옮겨 둔 뒤 새로 병합
     작업 트리는 건드리지 않음 (HEAD의 파일 내용으로만 계산)
 """
 import difflib, os, re, subprocess, sys, tempfile
@@ -217,6 +222,38 @@ def new_hunks(f, ours, merged):
     return d
 
 
+# 인자 목록의 한 줄(함수 인자 'bool redcap,'·호출 인자 'false,'처럼 쉼표로 끝남) — 순서가 뜻을 가지므로 저절로 풀지 않음
+#   (upstream이 인자를 더한 자리에 끼우면 순서가 어긋나도 컴파일되는 일이 있음). '{'로 시작하는 표의 한 행은 순서와 무관해 제외
+PARAM_LINE = re.compile(r"^\s*[^\s{#].*,\s*$")
+CODE_ONLY = lambda l: re.sub(r"/\*.*?\*/|//.*$", "", l.rstrip("\n")).rstrip()
+CONFLICT3 = re.compile(r"^<<<<<<< [^\n]*\n(.*?)^\|\|\|\|\|\|\| [^\n]*\n(.*?)^=======\n(.*?)^>>>>>>> [^\n]*\n", re.M | re.S)
+
+
+def auto_resolve(text):
+    """diff3 충돌 가운데 '패치 쪽 = base + 앞·뒤에 모인 표지 줄'인 것만 'HEAD 쪽 + 표지 줄'로 풂 → (글, 푼 수, 남은 수)"""
+    done = left = 0
+    def fix(m):
+        nonlocal done, left
+        ours, base, theirs = m.group(1), m.group(2), m.group(3)
+        tl = theirs.splitlines(True)
+        mk = [bool(MARK_ANY.search(l)) for l in tl]
+        if not any(mk) or [l for l, k in zip(tl, mk) if not k] != base.splitlines(True):
+            left += 1; return m.group(0)          # 우리가 기존 줄을 고쳤거나 지움 → 판단 필요
+        if any(k and PARAM_LINE.match(CODE_ONLY(l)) for l, k in zip(tl, mk)):
+            left += 1; return m.group(0)          # 더한 줄이 함수 인자 → 넣을 자리(순서)는 판단 필요
+        if all(mk):                               # base가 비어 있던 자리에 표지 줄만: HEAD 쪽 뒤에
+            done += 1; return ours + theirs
+        i = 0
+        while mk[i]: i += 1                       # 앞에 모인 표지 줄
+        j = len(tl)
+        while mk[j - 1]: j -= 1                   # 뒤에 모인 표지 줄
+        if any(mk[i:j]):
+            left += 1; return m.group(0)          # base 줄 사이에 끼운 표지 줄 → HEAD 쪽 어디에 둘지 모름
+        done += 1
+        return "".join(tl[:i]) + ours + "".join(tl[j:])
+    return CONFLICT3.sub(fix, text), done, left
+
+
 def cmd_port(oai, patch, base=None, write=False):
     hdr, H = parse_patch(patch)
     meta = {l[2:].split(":", 1)[0].strip(): l[2:].split(":", 1)[1].strip() for l in hdr if ":" in l}
@@ -247,6 +284,14 @@ def cmd_port(oai, patch, base=None, write=False):
         print(f"보관해 둔 {desc}용 패치로 바꿈 (병합 없음): {os.path.basename(kept)}  — 지금까지 쓰던 것은 {os.path.basename(cur)}로 보관")
         return 0
     work = os.path.join(gdir, ".port_work", name)
+    stamp = os.path.join(work, ".target")   # 손 풀이를 만든 OAI 커밋 (다른 커밋의 것은 쓰지 않음)
+    if os.path.isdir(work):
+        old = open(stamp).read().strip() if os.path.exists(stamp) else ""
+        if old != head:
+            import shutil
+            dest = f"{work}@{old[:10] or '모름'}"
+            shutil.rmtree(dest, ignore_errors=True); os.replace(work, dest)
+            print(f"  남은 손 풀이는 다른 OAI 커밋({old[:10] or '기록 없음'})의 것 → 쓰지 않고 {os.path.relpath(dest, gdir)}로 옮겨 둠, 새로 병합")
     files = list(dict.fromkeys(h["file"] for h in H))
     out, conflicts, same = [], [], 0
     for f in files:
@@ -273,12 +318,17 @@ def cmd_port(oai, patch, base=None, write=False):
                 p = {k: os.path.join(td, k) for k in ("ours", "base", "theirs")}
                 for k, v in (("ours", ot), ("base", bt), ("theirs", theirs)):
                     open(p[k], "w").write(v)
-                r = subprocess.run(["git", "merge-file", "-p", "-L", f"HEAD {desc}", "-L", f"base {base[:10]}", "-L", "패치",
+                r = subprocess.run(["git", "merge-file", "-p", "--diff3", "-L", f"HEAD {desc}", "-L", f"base {base[:10]}", "-L", "패치",
                                     p["ours"], p["base"], p["theirs"]], capture_output=True, text=True)
             merged = r.stdout
             if r.returncode:
-                os.makedirs(os.path.dirname(wf), exist_ok=True); open(wf, "w").write(merged)
-                conflicts.append(f"{f}: 충돌 {r.returncode}곳 → {wf} 를 고친 뒤 다시 port"); continue
+                merged, done, left = auto_resolve(merged)
+                if done:
+                    print(f"  {f}: 표지 줄만 더한 충돌 {done}곳은 저절로 풂 ({desc} 쪽 + 표지 줄)")
+                if left:
+                    os.makedirs(os.path.dirname(wf), exist_ok=True); open(wf, "w").write(merged)
+                    open(stamp, "w").write(head + "\n")
+                    conflicts.append(f"{f}: 충돌 {left}곳 (우리가 고친 줄이 겹치거나, 인자 목록처럼 넣을 자리를 판단해야 함) → {wf} 를 고친 뒤 다시 port"); continue
         if merged == ot:
             same += 1; print(f"  {f}: 지금 HEAD에 이미 같은 내용 (upstream 반영?) → 이 파일은 패치에서 뺌"); continue
         out += new_hunks(f, ot, merged)
