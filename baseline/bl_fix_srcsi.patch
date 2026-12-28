@@ -1,9 +1,10 @@
 # bl-hook
 # kind: fix
 # mark: BLFIX-DIAG
-# title: BL-09 SR·CSI가 겹칠 때 PUCCH format 2의 SR 처리, 사소한 개선 (2026.w37 이후 패치 불필요)
+# title: BL-09 SR·CSI가 겹칠 때 PUCCH format 2의 SR 처리, 사소한 개선 (2026.w36부터 upstream에 반영, 이후 패치 불필요)
 # base: ceccfc8ffa4340d5bdc08a9fc84d2e6ab3f9472c (2026.w35)
 # bins: nr-softmodem
+# upstream: 2026.w36 (cbabe4c5e8 handle SR reception in PUCCH2 — 같은 자리에서 SR 비트가 있으면 sched_ctrl->SR = true, NULL 검사 포함)
 # env: OAI 2026.w35에서 직접 수정한 것을 fix_tool.py extract로 옮김. 다른 버전에는 port로 맞춤
 --- a/openair2/LAYER2/NR_MAC_gNB/gNB_scheduler_uci.c
 +++ b/openair2/LAYER2/NR_MAC_gNB/gNB_scheduler_uci.c
