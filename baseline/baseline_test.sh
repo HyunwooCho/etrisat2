@@ -143,6 +143,8 @@ log()  {
   if [[ -n "${RUN_DIR:-}" && -d "$RUN_DIR" ]]; then echo "$m" | tee -a "$RUN_DIR/runner.log" >&2; else echo "$m" >&2; fi
 }
 die()  { log "ERROR: $*"; progress failed "" "$*"; exit 1; }
+LOG_ONCE_SH=${SCRIPT_DIR%/*}/common/log_once.sh   # 같은 알림은 두 번째부터 짧게 (log_once, log_once_summary)
+if [[ -f $LOG_ONCE_SH ]]; then source "$LOG_ONCE_SH"; else log_once() { log "$2"; }; log_once_summary() { :; }; fi
 now()  { date +%s.%N; }
 sub()  { awk -v a="$1" -v b="$2" 'BEGIN{printf "%.3f", b-a}'; }
 need_root() { [[ $EUID -eq 0 ]] || die "sudo로 실행하세요 (ip, docker, tcpdump 필요)"; }
@@ -546,7 +548,7 @@ run_cycle() {  # run_cycle <n> [UE 추가 옵션]
     $(t_opts "$UE_T_PORT") $LOG_OPTS $UE_EXTRA ${2:-} >"$uelog" 2>&1 &
   upid=$!; PIDS+=("$upid")
   if (( USE_T )); then
-    rpid=$(start_record "$UE_T_PORT" "$RUN_DIR/ue_$tag.raw") || log "  [경고] UE T record 연결 실패"
+    rpid=$(start_record "$UE_T_PORT" "$RUN_DIR/ue_$tag.raw") || log_once ue_trec "  [경고] UE T record 연결 실패"
     [[ -n $rpid ]] && PIDS+=("$rpid")
   fi
 
@@ -570,7 +572,7 @@ run_cycle() {  # run_cycle <n> [UE 추가 옵션]
   # 해제: SIGINT → UE 주도 Deregistration → gNB context 삭제 확인
   local t_rel t_rm=""
   t_rel=$(now)
-  stop_pid "$upid" INT 15 || log "  [경고] UE가 SIGINT로 끝나지 않아 KILL"
+  stop_pid "$upid" INT 15 || log_once ue_kill "  [경고] UE가 SIGINT로 끝나지 않아 KILL"
   if (( ok )); then
     if wait_log "$GNB_LOG" "Remove UE context" "$RELEASE_TIMEOUT" $((rm0 + 1)); then
       rel=1; t_rm=$(now)
@@ -789,6 +791,7 @@ cmd_run() {
     fi
   fi
   log "반복 종료"
+  log_once_summary
   cleanup; PIDS=()
   progress post "" "변환·판정·묶음"
   cmd_summary "$RUN_DIR" >/dev/null
@@ -1360,7 +1363,7 @@ cmd_post() {
       if "$MACPDU" -d "$T_DB" -i "$raw" -to-file "$base.mac.pcap" >"$base.mac.log" 2>&1; then
         log "Wireshark: $base.mac.pcap"
       else
-        log "[경고] macpdu2wireshark 실패 → $base.mac.log"
+        log_once macpdu "[경고] macpdu2wireshark 실패 → $base.mac.log" "[경고] macpdu2wireshark 실패: $(basename "$base")"
       fi
     fi
     # 1-b) UDP 방식: 구버전 Wireshark에는 MAC-NR-FRAMED가 없으므로 macpdu2wireshark를

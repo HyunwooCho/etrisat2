@@ -145,6 +145,8 @@ DASH_FILE=rn_dash.json
 [[ -f $LIB_SH ]] || { echo "공용 함수 없음: $LIB_SH (~/etrisat2/common/lib.sh에 두거나 LIB_SH 지정)" >&2; exit 1; }
 # shellcheck disable=SC1090
 source "$LIB_SH"
+LOG_ONCE_SH=${SCRIPT_DIR%/*}/common/log_once.sh   # 같은 알림은 두 번째부터 짧게 (log_once, log_once_summary)
+if [[ -f $LOG_ONCE_SH ]]; then source "$LOG_ONCE_SH"; else log_once() { log "$2"; }; log_once_summary() { :; }; fi
 
 RN_IMSI_NOW=$(conf_imsi "$UE_CONF"); RN2_IMSI_NOW=$(conf_imsi "$UE_CONF_B")
 UIMSI=([a]=$RN_IMSI_NOW [b]=$RN2_IMSI_NOW)
@@ -180,9 +182,9 @@ start_gnb() {  # start_gnb <이름> <추가 옵션> [opt pcap 0|1]
   sib19=$(cnt "$GNB_LOG" "activate SIB19"); chan=$(cnt_e "$GNB_LOG" "$cpat")
   rc=$(grep -m1 -oE "cellBarredRedCap1Rx_r17 -?[0-9]+ cellBarredRedCap2Rx_r17 -?[0-9]+ intraFreqReselectionRedCap_r17 [0-9]+" "$GNB_LOG")
   echo "$name,$(basename "$GNB_CONF"),1,$ngs,$sib19,$chan,${rc:-NONE}" >>"$RUN_DIR/gnb_runs.csv"
-  (( sib19 )) || log "  [경고] gNB 로그에 'activate SIB19' 없음 → conf의 du_sibs·NTN 블록 확인"
-  (( chan )) || log "  [경고] gNB 로그에 채널 모델 활성 표지 없음 → rfsimulator options·channelmod 확인"
-  [[ -n $rc ]] || { grep -q "No RedCap configuration found" "$GNB_LOG" && log "  [경고] No RedCap configuration found → conf의 RedCap 블록 확인" || log "  [경고] RedCap 설정 로그 없음"; }
+  (( sib19 )) || log_once gnb_nosib19 "  [경고] gNB 로그에 'activate SIB19' 없음 → conf의 du_sibs·NTN 블록 확인"
+  (( chan )) || log_once gnb_nochan "  [경고] gNB 로그에 채널 모델 활성 표지 없음 → rfsimulator options·channelmod 확인"
+  [[ -n $rc ]] || { grep -q "No RedCap configuration found" "$GNB_LOG" && log_once rc_noconf "  [경고] No RedCap configuration found → conf의 RedCap 블록 확인" || log_once rc_nolog "  [경고] RedCap 설정 로그 없음"; }
   log "[$name] gNB 준비 (NGSetup ${ngs} s, SIB19 $( (( sib19 )) && echo OK || echo 없음), 위성 채널 $( (( chan )) && echo OK || echo 없음), RedCap ${rc:-없음})"
   sleep 2
 }
@@ -209,7 +211,7 @@ start_ue() {  # start_ue <a|b> <tag>
     $UE_OPTS $UE_NTN_OPTS --uecap_file "${UCAPF[$r]}" $(t_opts "$UE_T_PORT") $LOG_OPTS $UE_EXTRA $UE_EXTRA_R $pc >"${ULOG[$r]}" 2>&1 &
   UPID[$r]=$!; PIDS+=("${UPID[$r]}"); URPID[$r]=""; disown "${UPID[$r]}" 2>/dev/null
   if (( USE_T )); then
-    URPID[$r]=$(start_record "$UE_T_PORT" "$RUN_DIR/ue_${tag}.raw" "$ns") || log "  [경고] UE T record 연결 실패"
+    URPID[$r]=$(start_record "$UE_T_PORT" "$RUN_DIR/ue_${tag}.raw" "$ns") || log_once ue_trec "  [경고] UE T record 연결 실패"
     [[ -n ${URPID[$r]} ]] && PIDS+=("${URPID[$r]}")
   fi
 }
@@ -262,7 +264,7 @@ stop_ue() {  # stop_ue <a|b> <phase> <attach_ok> [<비고>] → ue_runs.csv 한 
   local r=$1 ph=$2 ok=$3 note=${4:-} rel=0 rm0 l0=${UL0[$1]} u=${ULOG[$1]}
   (( URETRY[$r] > 0 )) && note="${note:+$note;}ue_retry=${URETRY[$r]}"
   rm0=$(cnt "$GNB_LOG" "Remove UE context")
-  stop_pid "${UPID[$r]}" INT 15 || log "  [경고] UE $r가 SIGINT로 끝나지 않아 KILL"
+  stop_pid "${UPID[$r]}" INT 15 || log_once ue_kill "  [경고] UE $r가 SIGINT로 끝나지 않아 KILL" "[경고] UE가 SIGINT로 끝나지 않아 KILL"
   (( ok )) && wait_log "$GNB_LOG" "Remove UE context" "$RELEASE_TIMEOUT" $((rm0 + 1)) && rel=1
   [[ -n ${URPID[$r]} ]] && stop_pid "${URPID[$r]}" INT 5 >/dev/null
   local rnti=${URNTI[$r]} mac_rc lcid_any sib19 t430 rarx ra_ok ctx ex="-" a w att=NA
@@ -281,7 +283,7 @@ stop_ue() {  # stop_ue <a|b> <phase> <attach_ok> [<비고>] → ue_runs.csv 한 
   echo "$ph,${UTAG[$r]},$r,${UIMSI[$r]:-NA},$(basename "${UCAPF[$r]}"),${rnti:-NA},$ok,$att,${UIP[$r]:-NA},$mac_rc,$lcid_any,$ctx,$rel,$GNB_NAME,$sib19,$t430,$rarx,$ra_ok,$l0,$(lines "$GNB_LOG"),$ex,${note:-},$pdcp12,$pdcp12drb" >>"$RUN_DIR/ue_runs.csv"
   log "  UE $r 해제 $( ((rel)) && echo 확인 || echo 미확인) | gNB RedCap 식별 ${mac_rc}, SIB19 수신 ${sib19}, RAR 창 만료 ${rarx}, T430 만료 ${t430}, PDCP 12비트 gNB ${pdcp12}·DRB ${pdcp12drb}${a:+ | UE 중단: $ex}"
   # gNB PDCP만 12비트, UE에 보낸 DRB는 원래 길이 → SN 크기 불일치로 데이터가 전혀 안 감 (RC-12 결함, RC 그룹과 같음)
-  (( ok && pdcp12 > 0 && pdcp12drb == 0 )) && log "  [참고] gNB PDCP는 12비트, UE에 보낸 DRB는 원래 SN 길이 → PDCP SN 크기 불일치로 이 UE 데이터가 막힘 (RC-12 결함: rc_fix_smallsn_pdcp·rlc 없이 빌드)"
+  (( ok && pdcp12 > 0 && pdcp12drb == 0 )) && log_once pdcp_sn "  [참고] gNB PDCP는 12비트, UE에 보낸 DRB는 원래 SN 길이 → PDCP SN 크기 불일치로 이 UE 데이터가 막힘 (RC-12 결함: rc_fix_smallsn_pdcp·rlc 없이 빌드)" "[참고] PDCP SN 크기 불일치로 이 UE 데이터가 막힘"
 }
 
 # ------------------------------- 회차 ----------------------------------------
@@ -457,6 +459,7 @@ cmd_run() {
     [[ $p != "${phases[-1]}" ]] && phase_analysis "$p"
   done
   CUR_PHASE=""; ns_down rn_u 234 rn; ns_down rn_u2 235 rn2
+  log_once_summary
   progress post "" "변환·관측·판정"
   cmd_post "$RUN_DIR"; cmd_observe "$RUN_DIR"; cmd_summary "$RUN_DIR" >/dev/null
   if (( AUTO_BUNDLE && UPLOAD_BUNDLE )); then cmd_bundle "$RUN_DIR"; else log "업로드 묶음: 만들지 않음 (필요하면 sudo $0 bundle $RUN_DIR)"; fi

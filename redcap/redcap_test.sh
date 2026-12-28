@@ -189,6 +189,8 @@ log()  {
   if [[ -n "${RUN_DIR:-}" && -d "$RUN_DIR" ]]; then echo "$m" | tee -a "$RUN_DIR/runner.log" >&2; else echo "$m" >&2; fi
 }
 die()  { log "ERROR: $*"; progress failed "" "$*"; exit 1; }
+LOG_ONCE_SH=${SCRIPT_DIR%/*}/common/log_once.sh   # 같은 알림은 두 번째부터 짧게 (log_once, log_once_summary)
+if [[ -f $LOG_ONCE_SH ]]; then source "$LOG_ONCE_SH"; else log_once() { log "$2"; }; log_once_summary() { :; }; fi
 # 진행 상황 (웹 화면이 읽음): <run_dir>/progress.json — state running|analyzing|post|done|failed|stopped, 지금 회차, 끝난 회차
 PROGRESS_PHASES=""; PROGRESS_DONE=""
 progress() {  # progress <state> [회차] [메모]
@@ -538,8 +540,8 @@ start_gnb() {  # start_gnb <이름> <conf> <추가 옵션>
   # RedCap 설정 적용 확인 (gnb_config.c:1183/1193)
   local rc; rc=$(grep -m1 -oE "cellBarredRedCap1Rx_r17 -?[0-9]+ cellBarredRedCap2Rx_r17 -?[0-9]+ intraFreqReselectionRedCap_r17 [0-9]+" "$GNB_LOG")
   if [[ -n $rc ]]; then log "  gNB가 읽은 RedCap 설정 (gnb_config.c:1193 로그): $rc"
-  elif grep -q "No RedCap configuration found" "$GNB_LOG"; then log "  [경고] No RedCap configuration found → conf의 RedCap 블록 확인"
-  else log "  [경고] RedCap 설정 로그 없음"; fi
+  elif grep -q "No RedCap configuration found" "$GNB_LOG"; then log_once rc_noconf "  [경고] No RedCap configuration found → conf의 RedCap 블록 확인"
+  else log_once rc_nolog "  [경고] RedCap 설정 로그 없음"; fi
   echo "$name,$(basename "$conf"),${rc:-NONE}" >>"$RUN_DIR/gnb_runs.csv"
   log "gNB 준비 완료 (NGSetup)"
   sleep 2
@@ -569,7 +571,7 @@ start_ue() {  # start_ue <role n|r> <tag> <uecap 파일> [UE 추가 옵션]
   UPID[$r]=$!; PIDS+=("${UPID[$r]}")
   URPID[$r]=""
   if (( USE_T )); then
-    URPID[$r]=$(start_record "$UE_T_PORT" "$RUN_DIR/ue_${tag}.raw" "$ns") || log "  [경고] UE T record 연결 실패"
+    URPID[$r]=$(start_record "$UE_T_PORT" "$RUN_DIR/ue_${tag}.raw" "$ns") || log_once ue_trec "  [경고] UE T record 연결 실패"
     [[ -n ${URPID[$r]} ]] && PIDS+=("${URPID[$r]}")
   fi
 }
@@ -607,7 +609,7 @@ stop_ue() {  # stop_ue <role> <phase> <attach_ok>  → ue_runs.csv 한 줄
   local r=$1 ph=$2 ok=$3 rel=0 rm0 t_rel t_rm=""
   rm0=$(cnt "$GNB_LOG" "Remove UE context")
   t_rel=$(now)
-  stop_pid "${UPID[$r]}" INT 15 || log "  [경고] UE가 SIGINT로 끝나지 않아 KILL"
+  stop_pid "${UPID[$r]}" INT 15 || log_once ue_kill "  [경고] UE가 SIGINT로 끝나지 않아 KILL"
   if (( ok )) && wait_log "$GNB_LOG" "Remove UE context" "$RELEASE_TIMEOUT" $((rm0 + 1)); then rel=1; t_rm=$(now); fi
   [[ -n ${URPID[$r]} ]] && stop_pid "${URPID[$r]}" INT 5 >/dev/null
   # gNB 로그에서 이 UE 구간의 RedCap 관련 표지
@@ -633,7 +635,7 @@ stop_ue() {  # stop_ue <role> <phase> <attach_ok>  → ue_runs.csv 한 줄
   else log "  해제 $( ((rel)) && echo 확인 || echo 미확인) | gNB 표지: MAC RedCap 인식 ${lcid_rc}, PDCP 12비트 강제 ${pdcp12}, DRB 원본 12비트 ${pdcp12drb}"
     # 데이터가 전혀 안 가고, gNB PDCP만 12비트(E1)·UE에 보낸 DRB는 원래 길이 → SN 크기 불일치. 판정은 RC-11·12 (다른 회차 TC와 무관)
     if [[ ${LAST_LOSS:-NA} == 100* ]] && (( ${pdcp12:-0} > 0 && ${pdcp12drb:-0} == 0 )); then
-      log "  [참고] ping 100% 손실: gNB PDCP는 12비트(E1), UE에 보낸 DRB는 원래 SN 길이 → PDCP SN 크기 불일치 (RC-12 직접 수정 없음). RC-11·12에서 판정, $ph 회차의 다른 TC 판정에는 쓰지 않음"
+      log_once pdcp_sn "  [참고] ping 100% 손실: gNB PDCP는 12비트(E1), UE에 보낸 DRB는 원래 SN 길이 → PDCP SN 크기 불일치 (RC-12 직접 수정 없음). RC-11·12에서 판정, $ph 회차의 다른 TC 판정에는 쓰지 않음" "[참고] ping 100% 손실: PDCP SN 크기 불일치"
     fi
   fi
 }
@@ -855,7 +857,7 @@ phase_p4() {  # RC-13~16
       p4_cycle "$n"
     done
     local nd; nd=$(grep -c "\[DLSCH/PDSCH/PUCCH\]" "$GNB_LOG"); log "  MAC 할당 로그: DL ${nd}줄"
-    (( nd == 0 )) && log "  [경고] DL 할당 로그 0줄 → MAC_DEBUG_OPTS 확인 (현재: $MAC_DEBUG_OPTS)"
+    (( nd == 0 )) && log_once mac_dl0 "  [경고] DL 할당 로그 0줄 → MAC_DEBUG_OPTS 확인 (현재: $MAC_DEBUG_OPTS)"
     stop_gnb; sleep "$IDLE_GAP"; first=$(( P4_DEBUG_CYCLES + 1 ))
   fi
   if (( first <= P4_CYCLES )); then
@@ -1049,6 +1051,7 @@ cmd_run() {
     [[ $p == "${phases##* }" ]] || phase_analysis "$p"   # 마지막 회차 뒤는 아래 후처리가 같은 일을 함
   done
   log "회차 종료"
+  log_once_summary
   cleanup
   progress post "" "후처리"
   if (( AUTO_BUNDLE )); then
@@ -1222,7 +1225,7 @@ cmd_post() {  # baseline_test.sh와 같은 변환
     base=${raw%.raw}
     [[ -s $base.mac_udp.pcap ]] && continue   # 회차 사이 중간 분석에서 이미 변환함
     if [[ -x $MACPDU ]]; then
-      "$MACPDU" -d "$T_DB" -i "$raw" -to-file "$base.mac.pcap" >"$base.mac.log" 2>&1 || log "[경고] macpdu2wireshark 실패 → $base.mac.log"
+      "$MACPDU" -d "$T_DB" -i "$raw" -to-file "$base.mac.pcap" >"$base.mac.log" 2>&1 || log_once macpdu "[경고] macpdu2wireshark 실패 → $base.mac.log" "[경고] macpdu2wireshark 실패: $(basename "$base")"
       if command -v tcpdump >/dev/null; then
         # tcpdump가 커널 버퍼를 다 비우기 전에 멈추면 "0 packets captured"가 된다 (2026.10.22 gnb_p1).
         # 파일 변환본(.mac.pcap)의 패킷 수를 기준으로, 모자라면 대기를 늘려 다시 받는다.

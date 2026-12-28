@@ -237,6 +237,8 @@ log()  {
   if [[ -n "${RUN_DIR:-}" && -d "$RUN_DIR" ]]; then echo "$m" | tee -a "$RUN_DIR/runner.log" >&2; else echo "$m" >&2; fi
 }
 die()  { log "ERROR: $*"; progress failed "" "$*"; exit 1; }
+LOG_ONCE_SH=${SCRIPT_DIR%/*}/common/log_once.sh   # 같은 알림은 두 번째부터 짧게 (log_once, log_once_summary)
+if [[ -f $LOG_ONCE_SH ]]; then source "$LOG_ONCE_SH"; else log_once() { log "$2"; }; log_once_summary() { :; }; fi
 # 진행 상황 (웹 화면이 읽음): <run_dir>/progress.json — state running|analyzing|post|done|failed|stopped, 지금 회차, 끝난 회차
 PROGRESS_PHASES=""; PROGRESS_DONE=""
 progress() {  # progress <state> [회차] [메모]
@@ -502,8 +504,8 @@ start_gnb() {  # start_gnb <이름> <conf> <추가 옵션> [<환경변수 "K=V K
   sib19=$(cnt "$GNB_LOG" "activate SIB19"); chan=$(cnt_e "$GNB_LOG" "$cpat")
   echo "$name,$(basename "$conf"),$ok,$ngs,$sib19,$chan,${envs:-},$(uptime_s)" >>"$RUN_DIR/gnb_runs.csv"
   (( ok )) || { log "  NGSetup 실패 (${to}s)"; return 1; }
-  (( sib19 )) || log "  [경고] gNB 로그에 'activate SIB19' 없음 → conf의 du_sibs 확인"
-  (( chan )) || log "  [경고] gNB 로그에 채널 모델 활성 표지 없음 → rfsimulator options·channelmod 확인"
+  (( sib19 )) || log_once gnb_nosib19 "  [경고] gNB 로그에 'activate SIB19' 없음 → conf의 du_sibs 확인"
+  (( chan )) || log_once gnb_nochan "  [경고] gNB 로그에 채널 모델 활성 표지 없음 → rfsimulator options·channelmod 확인"
   log "[$name] gNB 준비 완료 (기동 ~ NGSetup 응답 ${ngs} s, SIB19 활성 $( (( sib19 )) && echo OK || echo 없음), rfsim 위성 채널 모델 준비 $( (( chan )) && echo OK || echo 없음))"
   sleep 2
 }
@@ -540,7 +542,7 @@ start_ue() {  # start_ue <tag> [UE 추가 옵션]
     $UE_OPTS $UE_NTN_OPTS --uecap_file "$UECAP" $(t_opts "$UE_T_PORT") $LOG_OPTS $UE_EXTRA $pc $extra >"$ULOG" 2>&1 &
   UPID=$!; PIDS+=("$UPID"); URPID=""; disown "$UPID" 2>/dev/null   # kill 때 bash 'Killed' 알림 숨김
   if (( USE_T )); then
-    URPID=$(start_record "$UE_T_PORT" "$RUN_DIR/ue_${tag}.raw" "$NS_NAME") || log "  [경고] UE T record 연결 실패"
+    URPID=$(start_record "$UE_T_PORT" "$RUN_DIR/ue_${tag}.raw" "$NS_NAME") || log_once ue_trec "  [경고] UE T record 연결 실패"
     [[ -n $URPID ]] && PIDS+=("$URPID")
   fi
 }
@@ -615,12 +617,12 @@ stop_ue() {  # stop_ue <phase> <attach_ok> [<비고>]
   t_rel=$(now)
   local ucpu uload; ucpu=$(cpu_busy "${UCPU0:-}" "$(cpu_snap)"); uload=$(load1)   # UE 기동 ~ 정지 구간
   log "[ue_$UTAG] UE 정지 (SIGINT) | 시험 PC CPU 사용률 ${ucpu}% (UE 기동 ~ 정지 평균, 코어 ${NCPU}개), loadavg ${uload}"
-  stop_pid "$UPID" INT 15 || log "  [경고] UE가 SIGINT로 끝나지 않아 KILL"
+  stop_pid "$UPID" INT 15 || log_once ue_kill "  [경고] UE가 SIGINT로 끝나지 않아 KILL"
   local cfail; cfail=$(cnt_e "$ULOG" "connect\(\) to .* failed")
   if (( ! ok && cfail > 3 )); then
     log "  [경고] UE가 rfsim 서버에 연결하지 못함 ($(grep -m1 -oE 'Trying to connect to [0-9.:]+' "$ULOG" 2>/dev/null), 실패 ${cfail}회) → ue conf의 rfsimulator 블록·serveraddr 확인"
   elif (( ok )) && (( $(cnt_e "$ULOG" "Model rfsimu_channel_enB[0-9]+ type SAT_LEO|Random channel .* activated") == 0 )); then
-    log "  [경고] UE 로그에 채널 모델 표지 없음 → UE_NTN_OPTS의 --rfsimulator.options chanmod·ue conf channelmod 확인"
+    log_once ue_nochan "  [경고] UE 로그에 채널 모델 표지 없음 → UE_NTN_OPTS의 --rfsimulator.options chanmod·ue conf channelmod 확인"
   fi
   if (( ok && rm_pre > 0 )); then rel=1   # 해제 시간(relt)은 UE 정지 기준이 아니므로 NA
   elif (( ok )) && wait_log "$GNB_LOG" "Remove UE context" "$RELEASE_TIMEOUT" $((rm0 + 1)); then rel=1; t_rm=$(now); fi
@@ -884,7 +886,7 @@ phase_n2() {  # NT-10, 13, 23~29 — 반복 접속 (BL 절차를 NTN 셀에서)
       tag=$(printf 'n2c%02d' "$n"); one_cycle n2 "$tag" "$(in_list "$n" "$N2_DATA_CYCLES" && echo 1 || echo 0)" "debug"
     done
     nd=$(grep -c "\[DLSCH/PDSCH/PUCCH\]" "$GNB_LOG"); log "  gNB DL 스케줄링 기록 (MAC debug, PDSCH 슬롯 → HARQ-ACK 슬롯): ${nd}줄"
-    (( nd == 0 )) && log "  [경고] gNB DL 스케줄링 기록 0줄 → MAC_DEBUG_OPTS 확인 (현재: $MAC_DEBUG_OPTS)"
+    (( nd == 0 )) && log_once mac_dl0 "  [경고] gNB DL 스케줄링 기록 0줄 → MAC_DEBUG_OPTS 확인 (현재: $MAC_DEBUG_OPTS)"
     stop_gnb; sleep "$IDLE_GAP"; first=$(( N2_DEBUG_CYCLES + 1 ))
   fi
   if (( first <= N2_CYCLES )); then
@@ -1450,6 +1452,7 @@ PY_DH
   done
   CUR_PHASE=""
   log "회차 종료 (${DONE_PHASES# })"
+  log_once_summary
   cleanup
   progress post "" "후처리"
   if (( AUTO_BUNDLE )); then
