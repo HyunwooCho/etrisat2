@@ -126,6 +126,8 @@ DN_CONTAINER=${DN_CONTAINER:-oai-ext-dn}
 UE_TUN=${UE_TUN:-oaitun_ue1}
 PING_COUNT=${PING_COUNT:-20}
 IPERF_UDP_BW=${IPERF_UDP_BW:-2M}
+IPERF_CONNECT_MS=${IPERF_CONNECT_MS:-5000}   # iperf 제어 연결을 이 시간(ms) 안에 못 맺으면 바로 실패 (데이터가 안 통하는 UE에서 t+30 s를 기다리지 않게)
+IPERF_CT_OPT=$(iperf3 --help 2>&1 | grep -q -- --connect-timeout && echo "--connect-timeout $IPERF_CONNECT_MS")   # 이 옵션이 없는 iperf3면 예전처럼
 IPERF_PORT=${IPERF_PORT:-5214}                  # UE A. 다른 그룹·기존 iperf3 서버와 겹치지 않는 포트
 IPERF_PORT_B=${IPERF_PORT_B:-5215}              # UE B (r3 동시 트래픽)
 R3_LOSS_MAX=${R3_LOSS_MAX:-1}                   # r3 판정: UDP 손실 상한 (%)
@@ -247,7 +249,7 @@ ue_iperf() {  # ue_iperf <a|b> <out.json> <시간> <iperf3 옵션...>
   local r=$1 out=$2 t=$3 i; shift 3
   for i in 1 2; do
     log "  UE $r iperf 시작 (${t}s $*)"
-    ip netns exec "${NSN[$r]}" timeout $(( t + 30 )) iperf3 -c "$DN_IP" -B "${UIP[$r]}" -p "${IPORT[$r]}" -J -t "$t" "$@" >"$out" 2>&1
+    ip netns exec "${NSN[$r]}" timeout $(( t + 30 )) iperf3 $IPERF_CT_OPT -c "$DN_IP" -B "${UIP[$r]}" -p "${IPORT[$r]}" -J -t "$t" "$@" >"$out" 2>&1
     grep -q '"error"' "$out" || { sleep 2; return 0; }
     cp -f "$out" "${out%.json}.try$i.json"   # 다시 시도하면 덮어쓰므로 시도마다 보관 (끊기기 전 1 s 처리량이 여기 남음)
     log "  UE $r iperf 재시도 $i ($(grep -o '"error":[^,}]*' "$out" | head -1)) — ${out##*/} → ${out%.json}.try$i.json 보관"
@@ -269,12 +271,17 @@ stop_ue() {  # stop_ue <a|b> <phase> <attach_ok> [<비고>] → ue_runs.csv 한 
   sib19=$(cnt "$u" "Found SIB19"); t430=$(cnt "$u" "T430 expired")
   rarx=$(cnt "$u" "RAR reception failed"); ra_ok=$(cnt "$u" "RA procedure succeeded")
   ctx=$(cnt_from "$GNB_LOG" "$l0" "Adding new UE context with RNTI")
+  local pdcp12 pdcp12drb
+  pdcp12=$(cnt_from "$GNB_LOG" "$l0" "UE is RedCap without long PDCP SN support")                    # gNB PDCP(E1)를 12비트로 (OAI 원래 동작)
+  pdcp12drb=$(cnt_from "$GNB_LOG" "$l0" "RedCap without long PDCP SN, DRB [0-9]* PDCP SN size set to 12")   # RC-12 수정 패치: UE에 보내는 DRB도 12비트
   a=$(grep -m1 -oE "Assertion (\(.*\)|\`.*') failed" "$u" 2>/dev/null)
   w=$(grep -m1 -oE "In [a-zA-Z_0-9]+\(\) [^ ]+:[0-9]+" "$u" 2>/dev/null | sed -E 's#.*/##')
   [[ -n $a ]] && ex="ABORT ${a} @ ${w}"; ex=${ex//,/;}
   (( ok )) && att=$(sub "${UT0[$r]}" "${UTIP[$r]}")
-  echo "$ph,${UTAG[$r]},$r,${UIMSI[$r]:-NA},$(basename "${UCAPF[$r]}"),${rnti:-NA},$ok,$att,${UIP[$r]:-NA},$mac_rc,$lcid_any,$ctx,$rel,$GNB_NAME,$sib19,$t430,$rarx,$ra_ok,$l0,$(lines "$GNB_LOG"),$ex,${note:-}" >>"$RUN_DIR/ue_runs.csv"
-  log "  UE $r 해제 $( ((rel)) && echo 확인 || echo 미확인) | gNB RedCap 식별 ${mac_rc}, SIB19 수신 ${sib19}, RAR 창 만료 ${rarx}, T430 만료 ${t430}${a:+ | UE 중단: $ex}"
+  echo "$ph,${UTAG[$r]},$r,${UIMSI[$r]:-NA},$(basename "${UCAPF[$r]}"),${rnti:-NA},$ok,$att,${UIP[$r]:-NA},$mac_rc,$lcid_any,$ctx,$rel,$GNB_NAME,$sib19,$t430,$rarx,$ra_ok,$l0,$(lines "$GNB_LOG"),$ex,${note:-},$pdcp12,$pdcp12drb" >>"$RUN_DIR/ue_runs.csv"
+  log "  UE $r 해제 $( ((rel)) && echo 확인 || echo 미확인) | gNB RedCap 식별 ${mac_rc}, SIB19 수신 ${sib19}, RAR 창 만료 ${rarx}, T430 만료 ${t430}, PDCP 12비트 gNB ${pdcp12}·DRB ${pdcp12drb}${a:+ | UE 중단: $ex}"
+  # gNB PDCP만 12비트, UE에 보낸 DRB는 원래 길이 → SN 크기 불일치로 데이터가 전혀 안 감 (RC-12 결함, RC 그룹과 같음)
+  (( ok && pdcp12 > 0 && pdcp12drb == 0 )) && log "  [참고] gNB PDCP는 12비트, UE에 보낸 DRB는 원래 SN 길이 → PDCP SN 크기 불일치로 이 UE 데이터가 막힘 (RC-12 결함: rc_fix_smallsn_pdcp·rlc 없이 빌드)"
 }
 
 # ------------------------------- 회차 ----------------------------------------
@@ -420,7 +427,7 @@ cmd_run() {
   trap 'exit 130' INT TERM
   cp "$GNB_CONF" "$UE_CONF" "$UECAP" "$UE_CONF_B" "$UECAP_B" "$RUN_DIR/" 2>/dev/null
   echo "phase,gnb,log_line0,log_line1,rnti_a,rnti_b,ok_a,ok_b" >"$RUN_DIR/r3_pair.csv"
-  echo "phase,tag,role,imsi,uecap,rnti,attach_ok,attach_s,ip,mac_redcap,mac_redcap_any,ctx,rel,gnb,sib19_rx,t430,rar_fail,ra_ok,log_line0,log_line1,exit,note" >"$RUN_DIR/ue_runs.csv"
+  echo "phase,tag,role,imsi,uecap,rnti,attach_ok,attach_s,ip,mac_redcap,mac_redcap_any,ctx,rel,gnb,sib19_rx,t430,rar_fail,ra_ok,log_line0,log_line1,exit,note,pdcp12_forced,pdcp12_drb" >"$RUN_DIR/ue_runs.csv"
   echo "gnb,conf,ok,ngsetup_s,sib19_act,chan,redcap_cfg" >"$RUN_DIR/gnb_runs.csv"
   {
     echo "date=$(date -Is)"
@@ -433,7 +440,7 @@ cmd_run() {
     echo "tshark=$(tshark -v 2>/dev/null | head -1)"
     [[ -f $HOOKS_COMMON ]] && OAI_DIR=$OAI_DIR BUILD_DIR=$BUILD_DIR bash "$HOOKS_COMMON" status -q 2>/dev/null | while read -r k st; do echo "${k/:/_}_hooks=$st"; done
     echo "bin_redcap=$(bin_has nr-uesoftmodem 'Use RedCap CCCH LCID' && echo 1 || echo 0)"
-    for v in R1_PRE R1_HOLD R2_CYCLES R3_TIME R3_HARQ R3_ORBIT R4_TIME IPERF_UDP_BW R3_LOSS_MAX R4_STALL_MAX; do echo "$v=${!v}"; done
+    for v in R1_PRE R1_HOLD R2_CYCLES R3_TIME R3_HARQ R3_ORBIT R4_TIME IPERF_UDP_BW IPERF_CONNECT_MS R3_LOSS_MAX R4_STALL_MAX; do echo "$v=${!v}"; done
   } >"$RUN_DIR/run.env"
   bash "${SCRIPT_DIR%/*}/common/suite_rev.sh" suite "$SCRIPT_DIR/$(basename "$0")" >>"$RUN_DIR/run.env"   # 시험 묶음의 판 (compare_runs.py가 비교)
   bash "${SCRIPT_DIR%/*}/common/cn_rev.sh" "${AMF_CONTAINER:-oai-amf}" >>"$RUN_DIR/run.env" 2>/dev/null || true   # 코어망 이미지 (docker pull로 바뀌면 compare_runs.py가 경고)
@@ -1757,9 +1764,44 @@ try:   # 수정 패치(# kind: fix): 이 run에 들어 있었는지 판정에 �
     _hm.annotate(R, HOOKS_META, rd("oai.diff") or "")
 except Exception as e_:
     sys.stderr.write(f"[경고] 수정 패치 표시 실패: {e_}\n")
+# RC-11·12 수정(small SN)이 이 run에 들어 있었는지: RN은 RC 수정 패치를 TC로 갖지 않아 annotate가 표시하지 않음 → 따로 표시
+#   들어 있음: 긴 SN 미보고 UE A의 DRB가 gNB·UE 모두 12비트. 없음: OAI 원래 동작이면 gNB PDCP만 12비트 → SN 크기 불일치로 데이터가 막힘
+try:
+    if rd("oai.diff") is None: raise LookupError("oai.diff 없음")   # 예전 결과: 들어 있었는지 모름 → '없음'이라 쓰지 않음
+    _on = _hm.applied_fixes(HOOKS_META, rd("oai.diff") or "")
+    SNFIX = sorted(n for n, h in _on.items() if {"RC-11", "RC-12"} & set(h.get("tcs") or []))
+except Exception:
+    SNFIX = None                                  # 판정 못 함 (hook_meta 없음)
+SNFIX_TXT = None if SNFIX is None else ("RC-11·12 수정 포함 (" + "·".join(n.split("_", 1)[-1] for n in SNFIX) + ")" if SNFIX else "RC-11·12 수정 없음")
+_I = lambda v: int(v) if str(v or "").isdigit() else None
+def sn_blocked(u):   # 이 접속: gNB PDCP만 12비트(E1), UE에 보낸 DRB는 원래 길이 (예전 결과처럼 열이 없으면 None)
+    f, d = _I(u.get("pdcp12_forced")), _I(u.get("pdcp12_drb"))
+    return None if f is None or d is None else (u.get("attach_ok") == "1" and f > 0 and d == 0)
+SNBLK_NOTE = "PDCP SN 크기 불일치: gNB는 12비트, UE에 보낸 DRB는 원래 길이 → 데이터가 전혀 안 감 (RC-12 결함)"
+for r in R:
+    if r.get("result") in ("Pass", "미시험", None):
+        continue
+    blk = sorted({u["tag"] for u in ue.values() if u.get("phase") == r.get("phase") and sn_blocked(u)})
+    lines_ = []
+    if blk:
+        lines_.append(f"△ 데이터가 막힌 원인: {', '.join(blk)} — {SNBLK_NOTE}. "
+                      + ("RC-11·12 수정 패치가 들어 있는데도 그럼 → 패치를 이 OAI 버전에 맞게 다시 보기" if SNFIX else
+                         "redcap/rc_hooks.sh apply fix_smallsn_rlc · apply fix_smallsn_pdcp → gNB 다시 빌드 → 이 회차 다시 (RN 항목 자체의 결과가 아님)"))
+    if r.get("tc") == "RN-07" and SNFIX_TXT:
+        lines_.append(("◆ " if SNFIX else "– ") + SNFIX_TXT + (": 긴 SN 미보고 UE에 gNB·UE 모두 12비트" if SNFIX else ": gNB PDCP만 12비트가 되어 SN 크기가 어긋날 수 있음"))
+    for line in lines_:
+        r.setdefault("checks", []).append(line)
+        if r.get("table") is not None or r.get("notes") is not None:
+            r["notes"] = (r.get("notes") or []) + [line]
+_rn07 = next((r for r in R if r.get("tc") == "RN-07" and r.get("result") == "Pass"), None)
+if _rn07 and SNFIX_TXT:   # 통과해도 어느 쪽으로 통과했는지는 남김
+    line = ("◆ " if SNFIX else "– ") + SNFIX_TXT + (" 상태로 통과 → 이 OAI 버전에는 아직 RC-11·12 수정이 필요" if SNFIX else " 상태로 통과 → upstream에 반영된 것으로 보임")
+    _rn07.setdefault("checks", []).append(line)
+    if _rn07.get("table") is not None or _rn07.get("notes") is not None:
+        _rn07["notes"] = (_rn07.get("notes") or []) + [line]
 dash = dict(schema=1, group="RN",
             run=dict(name=RUN, partial=os.environ.get("SUMMARY_PARTIAL", ""), date=env.get("date", ""), oai=env.get("oai", ""), oai_desc=env.get("oai_tag", ""),
-                     phases=sorted(phases), conf=[f"Koffset {KOFF}", f"UE {env.get('ue_extra_r') or '-'}"], hooks=" ".join(f"{k}={v}" for k, v in env.items() if k.endswith("_hooks"))),
+                     phases=sorted(phases), conf=[f"Koffset {KOFF}", f"UE {env.get('ue_extra_r') or '-'}"] + ([SNFIX_TXT] if SNFIX_TXT else []), hooks=" ".join(f"{k}={v}" for k, v in env.items() if k.endswith("_hooks"))),
             verdict=R, topics=[dict(name=n, first=f"RN-{a:02d}", last=f"RN-{b:02d}") for n, a, b in TOPICS],
             ue_runs=list(ue.values()), gnb_runs=list(gnb.values()), obs=dict(si_sched=SC, sched=SCH, pair=O.get("pair"), thr={k: {x: y for x, y in v.items()} for k, v in THR.items()}), code_files=CODE)
 json.dump(dash, open(f"{D}/rn_dash.json", "w"), ensure_ascii=False, default=str)
