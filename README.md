@@ -1,5 +1,20 @@
 # ETRISat2 — OAI 5G NR L2/L3 기능 시험 묶음 (rfsim)
 
+<!-- weekly:start -->
+## 최신 결과 (매주 자동 갱신)
+
+OAI 2026.w52 (b310a6b5c5) · 2026-12-29 12:16 KST 실행 · 시험 묶음 b716046
+
+| 그룹 | Pass | Partial | Fail | Blocked | N/A | Check | 지난 결과(2026.w49)와 비교              |
+|------|-----:|--------:|-----:|--------:|----:|------:|-----------------------------------------|
+| BL   |   10 |       0 |    0 |       0 |   0 |     0 | 같음                                    |
+| RC   |    4 |       1 |    6 |       0 |   5 |     1 | 같음                                    |
+| NT   |   23 |       1 |   11 |       3 |   0 |     0 | NT-21 Pass → Fail, NT-29 Pass → Partial |
+| RN   |    6 |       0 |    2 |       0 |   0 |     0 | RN-07 Pass → Fail                       |
+
+BL·RC·NT는 수정 패치 없이 시험 (upstream에 고쳐졌는지 확인), RN은 수정 패치 `rc_fix_smallsn_pdcp`·`rc_fix_smallsn_rlc`를 넣고 시험 (RedCap over NTN 기능 확인)
+<!-- weekly:end -->
+
 <!-- results:start -->
 ## 최근 시험 결과 — 2026.w52
 
