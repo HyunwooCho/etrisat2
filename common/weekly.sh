@@ -6,6 +6,9 @@
 #        common/weekly.sh preview          지금 저장소의 각 그룹 최근 결과로 README 블록만 화면에 출력 (아무것도 바꾸지 않음)
 #        common/weekly.sh results <태그> [--save]  .weekly/<태그>/runs의 그룹별 최근 결과로 README 블록을 다시 만들어 출력
 #                                          --save: 그 결과를 다음 비교의 기준(last_results)으로 저장 (그룹을 나눠 돌렸을 때)
+#   sudo common/weekly.sh install-timer    systemd 타이머 설치·켜기: 매주 월요일 06:00 KST, 그 시각에 꺼져 있었으면 켜진 뒤 바로 (Persistent)
+#                                          유닛 파일은 이 기계의 경로로 /etc/systemd/system에 만듦 (저장소에는 경로를 넣지 않음)
+#   sudo common/weekly.sh remove-timer     타이머 끄고 유닛 파일 제거
 #        common/weekly.sh status           돌고 있는지, 지금 단계, 시험 중인 그룹의 회차와 마지막 몇 줄 (sudo 없이, 아무것도 바꾸지 않음)
 #        (진행 기록은 .weekly/weekly.log: 단계마다 한 줄 + 시험 중 각 그룹의 회차 시작·중간 분석 끝, BL은 반복 [sNN] 시작)
 #
@@ -58,6 +61,8 @@ while (( $# )); do
   case $1 in
     preview) MODE=preview ;;
     status) MODE=status ;;
+    install-timer) MODE=install ;;
+    remove-timer) MODE=remove ;;
     results) MODE=results; TAG=${2:?results <태그>}; shift ;;
     --save) SAVE=1 ;;
     --force) FORCE=1 ;;
@@ -176,6 +181,44 @@ if [[ $MODE == status ]]; then
     grep -E '^[0-9:]{8} (=== |== [a-z]+[0-9]+[a-z]? \(|\[s[0-9]+\] UE 기동)' "$cur" | tail -1 | sed 's/^/지금 회차: /'   # BL은 반복 번호 [sNN]
     tail -4 "$cur" | cut -c1-160
   fi
+  exit 0
+fi
+
+UNIT=etrisat2-weekly
+if [[ $MODE == install ]]; then
+  (( EUID == 0 )) || { echo "root로 실행: sudo $0 install-timer" >&2; exit 1; }
+  cat >/etc/systemd/system/$UNIT.service <<EOF
+[Unit]
+Description=ETRISat2 주간 OAI 시험 (새 태그 checkout·빌드·네 그룹 시험·README 갱신)
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+ExecStart=$SELF
+Environment=WEEKLY_USER=$WEEKLY_USER
+TimeoutStartSec=10h
+EOF
+  cat >/etc/systemd/system/$UNIT.timer <<EOF
+[Unit]
+Description=ETRISat2 주간 OAI 시험: 매주 월요일 06:00 KST
+
+[Timer]
+OnCalendar=Mon *-*-* 06:00:00 Asia/Seoul
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+  systemctl daemon-reload && systemctl enable --now "$UNIT.timer" || exit 1
+  echo "설치: /etc/systemd/system/$UNIT.service, $UNIT.timer (실행: $SELF, 사용자: $WEEKLY_USER)"
+  systemctl list-timers "$UNIT.timer" --no-pager | head -3
+  exit 0
+fi
+if [[ $MODE == remove ]]; then
+  (( EUID == 0 )) || { echo "root로 실행: sudo $0 remove-timer" >&2; exit 1; }
+  systemctl disable --now "$UNIT.timer" 2>/dev/null
+  rm -f /etc/systemd/system/$UNIT.service /etc/systemd/system/$UNIT.timer && systemctl daemon-reload && echo "타이머 제거함"
   exit 0
 fi
 
