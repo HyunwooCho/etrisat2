@@ -286,7 +286,7 @@ if [[ $MODE == readme ]]; then
   base=$WEEKLY_DIR/last_results.json; [[ -n $CMP ]] && base=$WEEKLY_DIR/$CMP/results.json
   picks=(); for g in BL RC NT RN; do d=$(latest_run "$W/runs/${GDIR[$g]}"); [[ -n $d && -f $d/${g,,}_dash.json ]] && picks+=("$d/${g,,}_dash.json"); done
   readme_strip
-  VER="$TAG" NOTE="$(py_note "$W/results.json" "$base")" python3 "$REPO/common/readme_results.py" "${picks[@]}" || exit 1
+  VER="$TAG" OAI_TAG="$TAG" OAI_TAG_REV="$(ugit -C "$OAI" rev-parse "$TAG^{commit}" 2>/dev/null)" NOTE="$(py_note "$W/results.json" "$base")" python3 "$REPO/common/readme_results.py" "${picks[@]}" || exit 1
   git -C "$REPO" status --short -- README.md results/; exit 0
 fi
 
@@ -465,7 +465,7 @@ if (( COMMIT )); then
   else
     # 결과표는 common/readme_results.py가 씀 (README의 results 표 + results/*_dash.json → Pages 대시보드). 비교·시험 조건은 표 아래 NOTE로
     readme_strip
-    as_user env VER="$TAG" NOTE="$(py_note "$W/results.json" "$WEEKLY_DIR/last_results.json")" python3 "$REPO/common/readme_results.py" "${picks[@]}" >>"$LOG" 2>&1 \
+    as_user env VER="$TAG" OAI_TAG="$TAG" OAI_TAG_REV="$COMMIT_ID" NOTE="$(py_note "$W/results.json" "$WEEKLY_DIR/last_results.json")" python3 "$REPO/common/readme_results.py" "${picks[@]}" >>"$LOG" 2>&1 \
       || FAILS+=("readme_results.py 실패")
     ugit -C "$REPO" add README.md results/ >>"$LOG" 2>&1
     if ugit -C "$REPO" commit --quiet -m "주간 시험 결과: OAI $TAG" -- README.md results/ >>"$LOG" 2>&1; then

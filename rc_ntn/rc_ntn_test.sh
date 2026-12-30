@@ -438,6 +438,7 @@ cmd_run() {
     echo "oai=$(git -C "$OAI_DIR" log -1 --oneline 2>/dev/null)"
     echo "oai_tag=$(git -C "$OAI_DIR" describe --tags --always 2>/dev/null)"
     echo "oai_dirty=$(git -C "$OAI_DIR" status --porcelain --untracked-files=no 2>/dev/null | wc -l)"
+    echo "oai_desc=OAI $(git -C "$OAI_DIR" log -1 --format=%h 2>/dev/null) 수정 파일 $(git -C "$OAI_DIR" status --porcelain --untracked-files=no 2>/dev/null | grep -c .)개"   # 다른 그룹과 같은 모양 (README 시험 소스 칸)
     echo "koffset=$(conf_koffset "$GNB_CONF")"
     echo "ue_extra_r=$UE_EXTRA_R"
     echo "tshark=$(tshark -v 2>/dev/null | head -1)"
@@ -1831,7 +1832,7 @@ if _rn07 and SNFIX_TXT:   # 통과해도 어느 쪽으로 통과했는지는 남
     if _rn07.get("table") is not None or _rn07.get("notes") is not None:
         _rn07["notes"] = (_rn07.get("notes") or []) + [line]
 dash = dict(schema=1, group="RN",
-            run=dict(name=RUN, partial=os.environ.get("SUMMARY_PARTIAL", ""), date=env.get("date", ""), oai=env.get("oai", ""), oai_desc=env.get("oai_tag", ""),
+            run=dict(name=RUN, partial=os.environ.get("SUMMARY_PARTIAL", ""), date=env.get("date", ""), oai=env.get("oai", ""), oai_desc=env.get("oai_desc") or (f"OAI {env['oai'].split()[0]} 수정 파일 {env.get('oai_dirty', '?')}개" if env.get("oai") else env.get("oai_tag", "")),
                      phases=sorted(phases), conf=[f"Koffset {KOFF}", f"UE {env.get('ue_extra_r') or '-'}"] + ([SNFIX_TXT] if SNFIX_TXT else []), hooks=" ".join(f"{k}={v}" for k, v in env.items() if k.endswith("_hooks"))),
             verdict=R, topics=[dict(name=n, first=f"RN-{a:02d}", last=f"RN-{b:02d}") for n, a, b in TOPICS],
             ue_runs=list(ue.values()), gnb_runs=list(gnb.values()), obs=dict(si_sched=SC, sched=SCH, pair=O.get("pair"), thr={k: {x: y for x, y in v.items()} for k, v in THR.items()}), code_files=CODE)

@@ -5,6 +5,7 @@
 #   python3 common/readme_results.py a/bl_dash.json …  고른 파일만 바꿈 (나머지 그룹은 results/에 있던 것 그대로)
 #   python3 common/readme_results.py -n               README·results를 바꾸지 않고 결과표만 출력
 #   VER=2026.w52 …                                    표 제목의 주차 (기본: 오늘의 ISO 주)
+#   OAI_TAG=2026.w52 OAI_TAG_REV=<커밋> …              시험 소스 칸: 실행의 OAI 커밋이 이 태그의 커밋이면 '2026.w52 (b310a6b5c5)'로 (주간 시험이 넘겨 줌)
 #
 #   README.md의 <!-- results:start --> … <!-- results:end --> 사이만 다시 씀 (없으면 맨 위 제목 바로 아래에 넣음)
 #   README에는 그룹별 요약 한 줄과 대시보드 링크만. TC별 결과는 GitHub Pages의 대시보드에서
@@ -89,7 +90,13 @@ def when(run):   # 2026.12.10. 18시08분 (run.date, 없으면 실행 이름 <g>
 
 def source(run):   # 'OAI 1143f7500e 수정 파일 8개' → '1143f7500e 수정 파일 8개', 태그면 그대로
     s = str(run.get('oai_desc') or run.get('oai', '').split(' ')[0] or '—')
-    return re.sub(r'^OAI\s+', '', s)
+    s = re.sub(r'^OAI\s+', '', s)
+    # 그 커밋이 OAI_TAG(주간 시험이 넘겨 줌)의 커밋이면 '2026.w52 (b310a6b5c5) 수정 파일 8개'처럼 태그를 앞에
+    tag, rev = os.environ.get('OAI_TAG', ''), os.environ.get('OAI_TAG_REV', '')
+    m = re.match(r'([0-9a-f]{7,40})\b(.*)$', s)
+    if tag and rev and m and rev.startswith(m.group(1)):
+        s = f'{tag} ({m.group(1)[:10]}){m.group(2)}'
+    return s
 
 
 def pages_url():   # GitHub Pages 주소: PAGES_URL, 없으면 origin(github.com:<소유자>/<저장소>)에서

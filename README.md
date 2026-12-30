@@ -1,35 +1,24 @@
 # ETRISat2 — OAI 5G NR L2/L3 기능 시험 묶음 (rfsim)
 
-<!-- weekly:start -->
-## 최신 결과 (매주 자동 갱신)
-
-OAI 2026.w52 (b310a6b5c5) · 2026-12-29 12:16 KST 실행 · 시험 묶음 b716046
-
-| 그룹 | Pass | Partial | Fail | Blocked | N/A | Check | 지난 결과(2026.w49)와 비교              |
-|------|-----:|--------:|-----:|--------:|----:|------:|-----------------------------------------|
-| BL   |   10 |       0 |    0 |       0 |   0 |     0 | 같음                                    |
-| RC   |    4 |       1 |    6 |       0 |   5 |     1 | 같음                                    |
-| NT   |   23 |       1 |   11 |       3 |   0 |     0 | NT-21 Pass → Fail, NT-29 Pass → Partial |
-| RN   |    6 |       0 |    2 |       0 |   0 |     0 | RN-07 Pass → Fail                       |
-
-BL·RC·NT는 수정 패치 없이 시험 (upstream에 고쳐졌는지 확인), RN은 수정 패치 `rc_fix_smallsn_pdcp`·`rc_fix_smallsn_rlc`를 넣고 시험 (RedCap over NTN 기능 확인)
-<!-- weekly:end -->
-
 <!-- results:start -->
 ## 최근 시험 결과 — 2026.w52
 
-_갱신 2026-12-21 · 그룹별 가장 최근 실행 · **그룹 이름을 누르면** TC별 결과 대시보드(GitHub Pages)_
+_갱신 2026-12-30 · 그룹별 가장 최근 실행 · **그룹 이름을 누르면** TC별 결과 대시보드(GitHub Pages)_
 
 <b>그룹</b> BL 베이스라인 · RC RedCap · NT NTN · RN RedCap×NTN<br>
 <b>결과</b> 🟢 Pass · 🟡 Partial · 🔴 Fail · 🔵 확인 필요 · ⚪ 미시행 (Blocked · N-A · 미시험)
 
 <table>
-<tr><th width="84" align="center" nowrap>그⁠룹</th><th width="275" align="center" nowrap>실⁠행</th><th width="334" align="center" nowrap>시⁠험⁠ ⁠소⁠스</th><th width="60" align="center" nowrap>🟢</th><th width="60" align="center" nowrap>🟡</th><th width="60" align="center" nowrap>🔴</th><th width="60" align="center" nowrap>🔵</th><th width="60" align="center" nowrap>⚪</th></tr>
-<tr><td nowrap><a href="https://hyunwoocho.github.io/etrisat2/test/test_dashboard.html?data=../results/bl_dash.json&amp;name=bl_20261210_180846"><b>B⁠L</b></a></td><td nowrap>2⁠0⁠2⁠6⁠.⁠1⁠2⁠.⁠1⁠0⁠.⁠ ⁠1⁠8⁠시⁠0⁠8⁠분</td><td nowrap>1⁠1⁠4⁠3⁠f⁠7⁠5⁠0⁠0⁠e⁠ ⁠수⁠정⁠ ⁠파⁠일⁠ ⁠0⁠개</td><td align="center">9</td><td align="center">1</td><td align="center"></td><td align="center"></td><td align="center"></td></tr>
-<tr><td nowrap><a href="https://hyunwoocho.github.io/etrisat2/test/test_dashboard.html?data=../results/rc_dash.json&amp;name=rc_20261211_134922"><b>R⁠C</b></a></td><td nowrap>2⁠0⁠2⁠6⁠.⁠1⁠2⁠.⁠1⁠1⁠.⁠ ⁠1⁠3⁠시⁠4⁠9⁠분</td><td nowrap>1⁠1⁠4⁠3⁠f⁠7⁠5⁠0⁠0⁠e⁠ ⁠수⁠정⁠ ⁠파⁠일⁠ ⁠8⁠개</td><td align="center">8</td><td align="center">1</td><td align="center">3</td><td align="center"></td><td align="center">5</td></tr>
-<tr><td nowrap><a href="https://hyunwoocho.github.io/etrisat2/test/test_dashboard.html?data=../results/nt_dash.json&amp;name=nt_20261215_144047"><b>N⁠T</b></a></td><td nowrap>2⁠0⁠2⁠6⁠.⁠1⁠2⁠.⁠1⁠5⁠.⁠ ⁠1⁠4⁠시⁠4⁠0⁠분</td><td nowrap>1⁠1⁠4⁠3⁠f⁠7⁠5⁠0⁠0⁠e⁠ ⁠수⁠정⁠ ⁠파⁠일⁠ ⁠1⁠8⁠개</td><td align="center">22</td><td align="center">2</td><td align="center">10</td><td align="center">1</td><td align="center">3</td></tr>
-<tr><td nowrap><a href="https://hyunwoocho.github.io/etrisat2/test/test_dashboard.html?data=../results/rn_dash.json&amp;name=rn_20261214_164142"><b>R⁠N</b></a></td><td nowrap>2⁠0⁠2⁠6⁠.⁠1⁠2⁠.⁠1⁠4⁠.⁠ ⁠1⁠6⁠시⁠4⁠1⁠분</td><td nowrap>2⁠0⁠2⁠6⁠.⁠w⁠3⁠7</td><td align="center">7</td><td align="center"></td><td align="center">1</td><td align="center"></td><td align="center"></td></tr>
+<tr><th width="73" align="center" nowrap>그⁠룹</th><th width="240" align="center" nowrap>실⁠행</th><th width="419" align="center" nowrap>시⁠험⁠ ⁠소⁠스</th><th width="52" align="center" nowrap>🟢</th><th width="52" align="center" nowrap>🟡</th><th width="52" align="center" nowrap>🔴</th><th width="52" align="center" nowrap>🔵</th><th width="52" align="center" nowrap>⚪</th></tr>
+<tr><td nowrap><a href="https://hyunwoocho.github.io/etrisat2/test/test_dashboard.html?data=../results/bl_dash.json&amp;name=bl_20261230_134746"><b>B⁠L</b></a></td><td nowrap>2⁠0⁠2⁠6⁠.⁠1⁠2⁠.⁠3⁠0⁠.⁠ ⁠1⁠3⁠시⁠4⁠7⁠분</td><td nowrap>2⁠0⁠2⁠6⁠.⁠w⁠5⁠2⁠ ⁠(⁠b⁠3⁠1⁠0⁠a⁠6⁠b⁠5⁠c⁠5⁠)⁠ ⁠수⁠정⁠ ⁠파⁠일⁠ ⁠0⁠개</td><td align="center">10</td><td align="center"></td><td align="center"></td><td align="center"></td><td align="center"></td></tr>
+<tr><td nowrap><a href="https://hyunwoocho.github.io/etrisat2/test/test_dashboard.html?data=../results/rc_dash.json&amp;name=rc_20261230_135638"><b>R⁠C</b></a></td><td nowrap>2⁠0⁠2⁠6⁠.⁠1⁠2⁠.⁠3⁠0⁠.⁠ ⁠1⁠3⁠시⁠5⁠6⁠분</td><td nowrap>2⁠0⁠2⁠6⁠.⁠w⁠5⁠2⁠ ⁠(⁠b⁠3⁠1⁠0⁠a⁠6⁠b⁠5⁠c⁠5⁠)⁠ ⁠수⁠정⁠ ⁠파⁠일⁠ ⁠5⁠개</td><td align="center">4</td><td align="center">1</td><td align="center">6</td><td align="center">1</td><td align="center">5</td></tr>
+<tr><td nowrap><a href="https://hyunwoocho.github.io/etrisat2/test/test_dashboard.html?data=../results/nt_dash.json&amp;name=nt_20261230_141618"><b>N⁠T</b></a></td><td nowrap>2⁠0⁠2⁠6⁠.⁠1⁠2⁠.⁠3⁠0⁠.⁠ ⁠1⁠4⁠시⁠1⁠6⁠분</td><td nowrap>2⁠0⁠2⁠6⁠.⁠w⁠5⁠2⁠ ⁠(⁠b⁠3⁠1⁠0⁠a⁠6⁠b⁠5⁠c⁠5⁠)⁠ ⁠수⁠정⁠ ⁠파⁠일⁠ ⁠1⁠2⁠개</td><td align="center">24</td><td align="center"></td><td align="center">11</td><td align="center"></td><td align="center">3</td></tr>
+<tr><td nowrap><a href="https://hyunwoocho.github.io/etrisat2/test/test_dashboard.html?data=../results/rn_dash.json&amp;name=rn_20261230_153811"><b>R⁠N</b></a></td><td nowrap>2⁠0⁠2⁠6⁠.⁠1⁠2⁠.⁠3⁠0⁠.⁠ ⁠1⁠5⁠시⁠3⁠8⁠분</td><td nowrap>2⁠0⁠2⁠6⁠.⁠w⁠5⁠2⁠ ⁠(⁠b⁠3⁠1⁠0⁠a⁠6⁠b⁠5⁠c⁠5⁠)⁠ ⁠수⁠정⁠ ⁠파⁠일⁠ ⁠1⁠0⁠개</td><td align="center">7</td><td align="center"></td><td align="center">1</td><td align="center"></td><td align="center"></td></tr>
 </table>
+
+<b>주간 자동 시험</b> OAI 2026.w52 (b310a6b5c5) · 2026-12-30 15:47 KST · 시험 묶음 3a02746<br>
+지난 결과(2026.w49)와 달라진 TC: NT-18 Blocked → Pass, NT-21 Partial → Fail<br>
+시험 조건 (그룹마다 그 그룹 것만 넣고 빌드): BL 훅 없음 · RC <code>rc_ntnbar</code>·<code>rc_redcap</code> · NT <code>ntn_harqmask</code>·<code>ntn_pdcp</code>·<code>ntn_rfsimorbit</code>·<code>ntn_sib2chg</code>·<code>ntn_t430</code> · RN <code>rc_redcap</code>·<code>ntn_rfsimorbit</code>·<code>rc_fix_smallsn_pdcp</code>·<code>rc_fix_smallsn_rlc</code>·<code>ntn_fix_ulcfg_ring</code>·<code>ntn_fix_ulharq_drop</code>
 
 <!-- results:end -->
 
