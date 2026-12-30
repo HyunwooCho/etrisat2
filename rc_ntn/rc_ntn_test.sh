@@ -118,6 +118,7 @@ R3_ORBIT=${R3_ORBIT:-1}                         # r3: 1이면 OAI_TEST_RFSIM_COM
 R3_HARQ=${R3_HARQ-"num_dlharq = 32; num_ulharq = 32;"}   # r3 gNB 사본(gnb_rn_r3.conf)의 gNBs 블록에 넣을 값 (RN-05 32 HARQ, NT n3b와 같음). 빈 값이면 기본 conf(16)
 R4_TIME=${R4_TIME:-120}                         # r4: TCP DL (s)
 R4_STALL_MAX=${R4_STALL_MAX:-5}                 # r4 판정: 멈춘 1 s 구간 비율 상한 (%)
+DUP_MAX_PCT=${DUP_MAX_PCT:-5}                   # r4 판정: PDCP 중복 버림이 12비트 SN 한 바퀴 횟수의 이 비율 미만이고 창 멈춤이 없으면 참고로만 (%)
 PHASES_DEFAULT="r1 r2 r3 r4"
 
 # 데이터
@@ -442,7 +443,7 @@ cmd_run() {
     echo "tshark=$(tshark -v 2>/dev/null | head -1)"
     [[ -f $HOOKS_COMMON ]] && OAI_DIR=$OAI_DIR BUILD_DIR=$BUILD_DIR bash "$HOOKS_COMMON" status -q 2>/dev/null | while read -r k st; do echo "${k/:/_}_hooks=$st"; done
     echo "bin_redcap=$(bin_has nr-uesoftmodem 'Use RedCap CCCH LCID' && echo 1 || echo 0)"
-    for v in R1_PRE R1_HOLD R2_CYCLES R3_TIME R3_HARQ R3_ORBIT R4_TIME IPERF_UDP_BW IPERF_CONNECT_MS R3_LOSS_MAX R4_STALL_MAX; do echo "$v=${!v}"; done
+    for v in R1_PRE R1_HOLD R2_CYCLES R3_TIME R3_HARQ R3_ORBIT R4_TIME IPERF_UDP_BW IPERF_CONNECT_MS R3_LOSS_MAX R4_STALL_MAX DUP_MAX_PCT; do echo "$v=${!v}"; done
   } >"$RUN_DIR/run.env"
   bash "${SCRIPT_DIR%/*}/common/suite_rev.sh" suite "$SCRIPT_DIR/$(basename "$0")" >>"$RUN_DIR/run.env"   # 시험 묶음의 판 (compare_runs.py가 비교)
   bash "${SCRIPT_DIR%/*}/common/cn_rev.sh" "${AMF_CONTAINER:-oai-amf}" >>"$RUN_DIR/run.env" 2>/dev/null || true   # 코어망 이미지 (docker pull로 바뀌면 compare_runs.py가 경고)
@@ -911,6 +912,7 @@ for g in sorted({u["gnb"] for u in ues if u["phase"] == "r4"} | {f"ue_{u['tag']}
                 if 0 < b_ < M // 2: c["ack_stale"] += 1; c["ack_lag_sum"] += b_; c["ack_lag_max"] = max(c["ack_lag_max"], b_)
                 else: c["ack_ahead"] += 1
             elif re.search(r"error decoding control PDU|bad so\b", l): c["pdu_bad"] += 1   # 무선 오류로 깨진 PDU 한두 개
+            elif re.search(r"PDU discarded \(rcvd_count < rx_deliv or duplicate\)", l): c["pdcp_dup"] += 1   # PDCP가 이미 받은·오래된 PDU를 버림 (규격 동작). 횟수로 판단 (summary)
             else: c["sn_real"] += 1
             k = re.sub(r"\d+", "N", re.sub(r"^\d+\.\d+\s+", "", l.strip()))[:140]   # 숫자를 지운 문구 = 종류
             kinds[k] += 1; sample.setdefault(k, l.strip()[:220])
@@ -1305,6 +1307,9 @@ else:
                  "훅을 넣고 다시 돌린 r3에서도 A 상향이 끊기면, 그때가 RN-06이 찾는 gNB의 UE별 TA·Koffset 처리 문제")
 
 # ---------------- RN-07 ----------------
+def _num0(x):
+    try: return float(x)
+    except (TypeError, ValueError): return None
 t4 = THR.get("r4_tcp_dl"); u4 = next((t for t, u in ue.items() if u["phase"] == "r4"), None)
 if t4 is not None and not t4.get("series"):   # 마지막 시도가 접속 실패면, 앞 시도(끊기기 전까지의 1 s 처리량)를 씀
     t4 = next((dict(THR[k], tried=k) for k in sorted(THR) if k.startswith("r4_tcp_dl.try") and THR[k].get("series")), t4)
@@ -1318,6 +1323,15 @@ else:
     err = sum(real(v) for v in LOGS.values())
     stale = sum(v.get("ack_stale", 0) for v in LOGS.values()); bad = sum(v.get("pdu_bad", 0) for v in LOGS.values())
     small = c4.get("pdcp_dl") == "len12bits" and c4.get("rlc_drb") == "size12"
+    # PDCP 중복 버림: 12비트 COUNT 계산 결함이면 SN이 0으로 넘어갈 때마다(수천 PDU마다) 되풀이되고 창이 멈춤.
+    # 넘어간 횟수의 DUP_MAX_PCT % 미만이고 창 멈춤이 없으면 우연한 중복(HARQ·MAC 오류 순간)으로 보고 참고로만
+    dup = sum(v.get("pdcp_dup", 0) for v in LOGS.values())
+    ser4 = t4.get("series") or []; mb4 = _num0(t4.get("mbps"))
+    wraps = (mb4 * 1e6 / 8 * len(ser4) / 1500 / 4096) if mb4 and ser4 and small else None   # 12비트 SN이 0으로 넘어간 대략 횟수 (PDU 1,500 B 가정)
+    dup_max = float(env.get("DUP_MAX_PCT") or 5)
+    dup_ok = dup == 0 or (wraps is not None and dup < max(1.0, wraps * dup_max / 100) + 1e-9 and t4.get("stall_pct", 100) <= smax)
+    if dup and not dup_ok: err += dup
+    dup_by = ", ".join(k + ":" + str(v.get("pdcp_dup", 0)) for k, v in LOGS.items() if v.get("pdcp_dup"))
     rr = [crow(mk(small) if not c4.get("cap_longsn") else "–", "PDCP·RLC SN 12비트", f"PDCP {c4.get('pdcp_dl') or '-'}, RLC AM {c4.get('rlc_drb') or '-'}",
                "uecap 긴 SN " + ("보고" if c4.get("cap_longsn") else "미보고"), "긴 SN 미보고 RedCap UE에 12비트 (창 2048)", "r4", brief="small SN"),
           crow("✗" if ulf else "△", "LEO RTT에서 창 멈춤", "TCP 측정 안 됨 — iperf3: " + (t4.get("error") or "1 s 구간 기록 없음"), f"R4_STALL_MAX {smax:g}%",
@@ -1335,6 +1349,14 @@ else:
             f"{k} {v.get('ack_stale', 0)}건 (평균 {v.get('ack_lag_sum', 0) / max(1, v.get('ack_stale', 0)):.0f}, 최대 {v.get('ack_lag_max', 0)} SN 뒤)" for k, v in LOGS.items() if v.get("ack_stale")),
             "", "이미 확인받은 옛 STATUS PDU가 늦게·중복으로 도착 → RLC가 버림 (데이터 손실 없음). NTN에서는 HARQ 재전송이 Koffset만큼 늦어 옛 STATUS가 새 것보다 늦게 올 수 있음. tx_next를 넘는 쪽이면 위 줄에서 ✗",
             "r4", brief=f"옛 STATUS {stale}건 (참고)"))
+    if dup:
+        rr.append(crow("–" if dup_ok else "✗", ("참고: " if dup_ok else "") + "PDCP 중복 버림 (rcvd_count < rx_deliv or duplicate)",
+                       f"{dup}건 ({dup_by})"
+                       + (f", 12비트 SN이 0으로 넘어간 횟수 약 {wraps:,.0f}번 (TCP {mb4:g} Mbps × {len(ser4)} s ÷ 1,500 B ÷ 4,096)" if wraps else ""),
+                       f"DUP_MAX_PCT {dup_max:g}%",
+                       "PDCP가 이미 받았거나 rx_deliv보다 오래된 PDU를 버림 (TS 38.323 5.2.2.1, 규격 동작). COUNT 계산 결함이면 SN이 넘어갈 때마다 되풀이되고 창이 멈춤 → "
+                       "넘어간 횟수의 그 비율 미만이고 멈춤이 없으면 우연한 중복(HARQ·MAC 오류 순간)으로 보고 판정에 넣지 않음, 넘으면 위 'SN·COUNT 오류'에 더함",
+                       "r4", brief=f"PDCP 중복 버림 {dup}건" + (" (참고)" if dup_ok else "")))
     if bad:
         rr.append(crow("–", "참고: 깨진 RLC PDU", f"{bad}건 (error decoding control PDU, bad so)", "", "무선 오류로 깨진 PDU 한두 개 — RLC가 버리고 재전송으로 메움", "r4", brief=f"깨진 PDU {bad}건 (참고)"))
     put("RN-07", verdict(rr), "KEEP" if verdict(rr) == "Pass" else ("" if verdict(rr) == "확인 필요" else "MODIFY"), rr,

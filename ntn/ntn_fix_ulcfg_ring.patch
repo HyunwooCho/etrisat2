@@ -1,0 +1,89 @@
+# ntn-hook
+# kind: fix
+# mark: NTFIX-DIAG
+# title: NT-21 UE 상향 설정 칸을 두 프레임으로 (송신 처리가 밀릴 때 아직 보내지 않은 PUSCH 설정이 지워지는 것 막기)
+# base: 1143f7500e5e5a9cd258148f8429230cc2759554 (2026.w37)
+# bins: nr-uesoftmodem
+# env: ul_config_request가 한 프레임(슬롯 수)뿐이고 슬롯 번호로만 자리를 정해, 송신 처리가 수신보다 13 - K2 슬롯 넘게 밀리면
+# env: 넣는 쪽(lockGet_ul_config)이 아직 보내지 않은 이번 프레임 설정을 지우고("clearing slot") 꺼내는 쪽이 새 설정을 지움("clearing it slot").
+# env: 두 프레임으로 늘리고 (frame % 2, slot)으로 자리를 정함 → 여유 23 - K2 슬롯. 사용처는 get_ul_config_entry() 하나로.
+# env: w37 기준으로 만듦. 다른 버전에는 port로 맞춤
+--- a/openair2/LAYER2/NR_MAC_UE/config_ue.c
++++ b/openair2/LAYER2/NR_MAC_UE/config_ue.c
+@@ -1061,8 +1061,8 @@ void ue_init_config_request(NR_UE_MAC_IN
+ {
+   LOG_I(NR_MAC, "Initializing dl and ul config_request. num_slots = %d\n", slots_per_frame);
+   mac->dl_config_request = calloc(slots_per_frame, sizeof(*mac->dl_config_request));
+-  mac->ul_config_request = calloc(slots_per_frame, sizeof(*mac->ul_config_request));
+-  for (int i = 0; i < slots_per_frame; i++)
++  mac->ul_config_request = calloc(NR_UE_UL_CONFIG_FRAMES * slots_per_frame, sizeof(*mac->ul_config_request));  // NTFIX-DIAG
++  for (int i = 0; i < NR_UE_UL_CONFIG_FRAMES * slots_per_frame; i++)  // NTFIX-DIAG
+     pthread_mutex_init(&(mac->ul_config_request[i].mutex_ul_config), NULL);
+ }
+ 
+--- a/openair2/LAYER2/NR_MAC_UE/mac_proto.h
++++ b/openair2/LAYER2/NR_MAC_UE/mac_proto.h
+@@ -271,6 +271,9 @@ void ue_init_config_request(NR_UE_MAC_IN
+ 
+ fapi_nr_dl_config_request_t *get_dl_config_request(NR_UE_MAC_INST_t *mac, int slot);
+ 
++// UL config kept for 2 frames, indexed by (frame % 2, slot): a TX thread lagging behind RX no longer loses a pending PUSCH/PUCCH  // NTFIX-DIAG
++#define NR_UE_UL_CONFIG_FRAMES 2  // NTFIX-DIAG
++fapi_nr_ul_config_request_t *get_ul_config_entry(NR_UE_MAC_INST_t *mac, frame_t frame, int slot);  // NTFIX-DIAG
+ fapi_nr_ul_config_request_pdu_t *lockGet_ul_config(NR_UE_MAC_INST_t *mac, frame_t frame_tx, int slot_tx, uint8_t pdu_type);
+ void remove_ul_config_last_item(fapi_nr_ul_config_request_pdu_t *pdu);
+ fapi_nr_ul_config_request_pdu_t *fapiLockIterator(fapi_nr_ul_config_request_t *ul_config, frame_t frame_tx, int slot_tx);
+--- a/openair2/LAYER2/NR_MAC_UE/nr_ue_scheduler.c
++++ b/openair2/LAYER2/NR_MAC_UE/nr_ue_scheduler.c
+@@ -35,9 +35,14 @@
+     AssertFatal(ret == 0, "Failure in mutex management ret=%d\n", a); \
+   }
+ 
++fapi_nr_ul_config_request_t *get_ul_config_entry(NR_UE_MAC_INST_t *mac, frame_t frame, int slot)  // NTFIX-DIAG
++{  // NTFIX-DIAG
++  return mac->ul_config_request + (frame % NR_UE_UL_CONFIG_FRAMES) * mac->frame_structure.numb_slots_frame + slot;  // NTFIX-DIAG
++}  // NTFIX-DIAG
++// NTFIX-DIAG
+ static void clear_ul_config_request(NR_UE_MAC_INST_t *mac)
+ {
+-  int slots = mac->frame_structure.numb_slots_frame;
++  int slots = NR_UE_UL_CONFIG_FRAMES * mac->frame_structure.numb_slots_frame;  // NTFIX-DIAG
+   for (int i = 0; i < slots ; i++) {
+     fapi_nr_ul_config_request_t *ul_config = mac->ul_config_request + i;
+     verifyMutex(pthread_mutex_lock(&ul_config->mutex_ul_config));
+@@ -55,7 +60,7 @@ fapi_nr_ul_config_request_pdu_t *lockGet
+   }
+ 
+   AssertFatal(mac->ul_config_request != NULL, "mac->ul_config_request not initialized, logic bug\n");
+-  fapi_nr_ul_config_request_t *ul_config = mac->ul_config_request + slot_tx;
++  fapi_nr_ul_config_request_t *ul_config = get_ul_config_entry(mac, frame_tx, slot_tx);  // NTFIX-DIAG
+ 
+   verifyMutex(pthread_mutex_lock(&ul_config->mutex_ul_config));
+   if (ul_config->number_pdus != 0 && (ul_config->frame != frame_tx || ul_config->slot != slot_tx)) {
+@@ -291,7 +296,7 @@ fapi_nr_ul_config_request_pdu_t *lockGet
+     return NULL;
+   }
+   AssertFatal(mac->ul_config_request != NULL, "mac->ul_config_request not initialized, logic bug\n");
+-  return fapiLockIterator(mac->ul_config_request + slot_tx, frame_tx, slot_tx);
++  return fapiLockIterator(get_ul_config_entry(mac, frame_tx, slot_tx), frame_tx, slot_tx);  // NTFIX-DIAG
+ }
+ 
+ /*
+@@ -1615,7 +1620,7 @@ static void nr_ue_prach_scheduler(NR_UE_
+       pdu->prach_config_pdu.ra_PreambleIndex = ra->ra_PreambleIndex;
+       pdu->prach_config_pdu.prach_tx_power = get_prach_tx_power(mac);
+       release_ul_config(pdu, false);
+-      nr_scheduled_response_t scheduled_response = {.ul_config = mac->ul_config_request + slotP,
++      nr_scheduled_response_t scheduled_response = {.ul_config = get_ul_config_entry(mac, frameP, slotP),  // NTFIX-DIAG
+                                                     .mac = mac,
+                                                     .module_id = mac->ue_id,
+                                                     .CC_id = 0 /*TBR fix*/};
+@@ -2673,7 +2678,7 @@ void nr_ue_ul_scheduler(NR_UE_MAC_INST_t
+ 
+   if (mac->if_module != NULL && mac->if_module->scheduled_response != NULL) {
+     LOG_D(NR_MAC, "3# scheduled_response transmitted,%d, %d\n", frame_tx, slot_tx);
+-    nr_scheduled_response_t scheduled_response = {.ul_config = mac->ul_config_request + slot_tx,
++    nr_scheduled_response_t scheduled_response = {.ul_config = get_ul_config_entry(mac, frame_tx, slot_tx),  // NTFIX-DIAG
+                                                   .mac = mac,
+                                                   .module_id = mac->ue_id,
+                                                   .CC_id = cc_id,

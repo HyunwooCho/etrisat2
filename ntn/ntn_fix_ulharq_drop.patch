@@ -1,0 +1,45 @@
+# ntn-hook
+# kind: fix
+# mark: NTFIX-DIAG
+# title: NT-21 UE 버린 PUSCH의 HARQ 재전송 그랜트에 새 TB (HARQ 버퍼에 남은 옛 TB가 새 CRC로 나가는 것 막기)
+# base: 1143f7500e5e5a9cd258148f8429230cc2759554 (2026.w37)
+# bins: nr-uesoftmodem
+# env: 상향 설정이 지워져 첫 전송이 PHY에 가지 않은 HARQ 번호로 재전송 그랜트가 오면, MAC은 TB를 넘기지 않고
+# env: PHY는 그 번호의 버퍼에 남은 옛 TB에 지금 TB 크기로 CRC를 새로 붙여 보냄 → gNB에서 CRC 통과, 옛 데이터 재전달 또는 깨진 PDU.
+# env: NDI마다 TB를 PHY에 넘겼는지(tb_built) 기록하고, 넘긴 적 없는 번호의 재전송 그랜트면 새 TB를 만들어 넘김 (LOG_W로 표시).
+# env: w37 기준으로 만듦. 다른 버전에는 port로 맞춤
+--- a/openair2/LAYER2/NR_MAC_UE/mac_defs.h
++++ b/openair2/LAYER2/NR_MAC_UE/mac_defs.h
+@@ -403,6 +403,7 @@ typedef struct {
+   uint32_t TBS;
+   int last_ndi;
+   int round;
++  bool tb_built; // a TB was handed to PHY for the current NDI (false: first transmission was dropped)  // NTFIX-DIAG
+ } NR_UE_UL_HARQ_INFO_t;
+ 
+ typedef struct {
+--- a/openair2/LAYER2/NR_MAC_UE/nr_ue_scheduler.c
++++ b/openair2/LAYER2/NR_MAC_UE/nr_ue_scheduler.c
+@@ -2606,7 +2606,13 @@ void nr_ue_ul_scheduler(NR_UE_MAC_INST_t
+             T_INT(ulcfg_pdu->pusch_config_pdu.pusch_data.harq_process_id),
+             T_BUFFER(ulsch_input_buffer, TBS_bytes));
+         } else {
+-          if (ulcfg_pdu->pusch_config_pdu.pusch_data.new_data_indicator
++          // A retransmission grant for a HARQ process whose first transmission never reached PHY (its UL config was dropped)  // NTFIX-DIAG
++          // would re-send whatever the PHY HARQ buffer still holds, with a fresh CRC: build a new TB instead  // NTFIX-DIAG
++          NR_UE_UL_HARQ_INFO_t *ul_harq = &mac->ul_harq_info[pdu->pusch_data.harq_process_id];  // NTFIX-DIAG
++          const bool tb_lost = !pdu->pusch_data.new_data_indicator && !ul_harq->tb_built && mac->state == UE_CONNECTED;  // NTFIX-DIAG
++          if (tb_lost)  // NTFIX-DIAG
++            LOG_W(NR_MAC, "[%d.%d] UL HARQ %d: retransmission of a TB that was never sent, sending a new TB\n", frame_tx, slot_tx, pdu->pusch_data.harq_process_id);  // NTFIX-DIAG
++          if ((ulcfg_pdu->pusch_config_pdu.pusch_data.new_data_indicator || tb_lost)  // NTFIX-DIAG
+               && (mac->state == UE_CONNECTED || (ra->ra_state == nrRA_WAIT_RAR && ra->cfra))) {
+             if (!nr_timer_is_active(&mac->time_alignment_timer) && mac->state == UE_CONNECTED
+                 && !get_softmodem_params()->phy_test) {
+@@ -2634,6 +2640,7 @@ void nr_ue_ul_scheduler(NR_UE_MAC_INST_t
+               pdu->tx_request_body.fapiTxPdu = ulsch_input_buffer;
+               pdu->tx_request_body.pdu_length = TBS_bytes;
+               number_of_pdus++;
++              ul_harq->tb_built = true;  // NTFIX-DIAG
+               T(T_NRUE_MAC_UL_PDU_WITH_DATA,
+                 T_INT(mac->crnti),
+                 T_INT(frame_tx),

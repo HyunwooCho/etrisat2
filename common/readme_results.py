@@ -10,8 +10,10 @@
 #   README에는 그룹별 요약 한 줄과 대시보드 링크만. TC별 결과는 GitHub Pages의 대시보드에서
 #     (test/test_dashboard.html?data=../results/<g>_dash.json — results/를 push하면 Pages도 갱신)
 #   PAGES_URL=https://…/etrisat2/ …                    Pages 주소 (기본: git remote origin에서 https://<소유자>.github.io/<저장소>/)
+#   NOTE='…' …                                        표 아래에 붙일 설명 (여러 줄 가능, 주간 시험이 지난 결과와 비교·시험 조건을 넣음)
+#   results/에 복사할 때 이 기계의 홈 경로(/home/<사용자>/, /root/)는 ~/로 바꿈 (공개 저장소: OAI assertion 문구 등에 들어감)
 # =============================================================================
-import datetime, glob, html, json, os, re, shutil, subprocess, sys, unicodedata
+import datetime, glob, html, json, os, re, subprocess, sys, unicodedata
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GROUPS = [('BL', 'baseline', '베이스라인'), ('RC', 'redcap', 'RedCap'), ('NT', 'ntn', 'NTN'), ('RN', 'rc_ntn', 'RedCap×NTN')]
@@ -130,6 +132,9 @@ def table(found, ver):
         L.append(f'<tr><td nowrap>{link(g, d)}</td><td nowrap>{tight(r["when"])}</td><td nowrap>{tight(r["src"])}</td>'
                  + ''.join(f'<td align="center">{x}</td>' for x in r['n']) + '</tr>')
     L.append('</table>')
+    note = os.environ.get('NOTE', '').strip()
+    if note:
+        L += ['', note]
     return '\n'.join(L) + '\n\n' + END
 
 
@@ -156,7 +161,9 @@ def main(a):
     for g, p in src.items():
         dst = os.path.join(RES_DIR, f'{g.lower()}_dash.json')
         if os.path.abspath(p) != os.path.abspath(dst):
-            shutil.copyfile(p, dst)
+            txt = open(p, encoding='utf-8').read()
+            txt = re.sub(r'/home/[^/\s"\\]+/|/root/', '~/', txt)   # 이 기계의 홈 경로를 드러내지 않음
+            open(dst, 'w', encoding='utf-8').write(txt)
     t = open(README, encoding='utf-8').read()
     if START in t and END in t:
         t = t[:t.index(START)] + md + t[t.index(END) + len(END):]
